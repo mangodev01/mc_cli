@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use clap::Parser;
 use indicatif::MultiProgress;
 
-use crate::util::LauncherDirs;
+use crate::{modrinth, util::LauncherDirs};
 
 #[derive(Parser, Debug)]
 #[clap(name = "mc_cli", version = "0.0.1")]
@@ -105,6 +105,18 @@ pub enum Subcommand {
         #[clap(short, long, default_value = "Player")]
         username: String,
     },
+    Rift {
+		version: Option<String>,
+
+		#[clap(short, long)]
+        loader_version: Option<String>,
+
+        #[clap(short, long, default_value = "10G")]
+        mem: String,
+
+        #[clap(short, long, default_value = "Player")]
+        username: String,
+    },
 	Risugami {
 		version: Option<String>,
 
@@ -117,6 +129,11 @@ pub enum Subcommand {
 	#[command(about = "Install a modpack from an .mrpack")]
 	Install {
 		mrpack: PathBuf
+	},
+	#[command(about = "Modrinth integration")]
+	Mr {
+		#[command(flatten)]
+		cmd: modrinth::ModrinthCmd,
 	},
     #[command(about = "List versions")]
     Versions,
@@ -163,20 +180,36 @@ pub struct McCtx<'a> {
 
 #[derive(Debug, Clone)]
 pub struct McLaunchCtx {
+	pub dirs: LauncherDirs,
 	pub limit: String,
 	pub username: String,
 	pub javaagent: bool,
 	pub extra_game_args: Vec<String>,
+	pub extra_classpath: Vec<PathBuf>,
 	pub launchwrapper: bool
 }
 
 impl<'a> McCtx<'a> {
-	pub fn into_launch(self, extra_game_args: Vec<String>, launchwrapper: bool) -> McLaunchCtx {
+	pub fn into_launch_pro(self, extra_game_args: Vec<String>, extra_classpath: Vec<PathBuf>, launchwrapper: bool) -> McLaunchCtx {
 		McLaunchCtx {
+			dirs: self.dirs,
 			limit: self.limit,
 			username: self.username,
 			javaagent: self.javaagent,
 			extra_game_args,
+			extra_classpath,
+			launchwrapper,
+		}
+	}
+
+	pub fn into_launch(self, extra_game_args: Vec<String>, launchwrapper: bool) -> McLaunchCtx {
+		McLaunchCtx {
+			dirs: self.dirs,
+			limit: self.limit,
+			username: self.username,
+			javaagent: self.javaagent,
+			extra_game_args,
+			extra_classpath: vec![],
 			launchwrapper,
 		}
 	}
@@ -184,6 +217,7 @@ impl<'a> McCtx<'a> {
 
 pub trait McLoader<'a> {
 	async fn install(&mut self, ctx: McCtx<'a>);
+
 	fn launch(&self, ctx: McLaunchCtx);
 
 	fn game_versions() -> String;

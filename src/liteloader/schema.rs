@@ -10,4 +10,3 @@ impl Default for Liteloader {
         Self { main_class: "".to_string(), ver_dir: None }
     }
 }
-

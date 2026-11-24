@@ -4,6 +4,8 @@ mod app;
 mod mem;
 mod util;
 mod assets;
+mod maven;
+mod modrinth;
 
 mod vanilla;
 mod fabric;
@@ -13,19 +15,18 @@ mod labric;
 mod babric;
 mod liteloader;
 mod risugami;
+mod rift;
 mod mrpack;
 
-use std::io::{BufRead as _, Cursor, Read};
+use std::io::{Cursor, Read};
 
 use app::OpenTarget;
-use byteorder::ReadBytesExt as _;
 use clap::Parser;
 use cli_table::{Cell as _, Table};
 use directories::ProjectDirs;
 use indicatif::MultiProgress;
-use std::io::BufReader;
 
-use crate::{app::{McCtx, McLoader as _, Subcommand}, babric::schema::Babric, fabric::schema::Fabric, labric::schema::Labric, liteloader::schema::Liteloader, mrpack::{MrpackIndexJson, SideType}, ornithe::schema::Ornithe, quilt::schema::Quilt, risugami::schema::Risugami, vanilla::schema::Vanilla};
+use crate::{app::{McCtx, McLoader as _, Subcommand}, babric::schema::Babric, fabric::schema::Fabric, labric::schema::Labric, liteloader::schema::Liteloader, mrpack::{MrpackIndexJson, SideType}, ornithe::schema::Ornithe, quilt::schema::Quilt, rift::schema::Rift, risugami::schema::Risugami, vanilla::schema::Vanilla};
 
 #[tokio::main]
 async fn main() {
@@ -107,6 +108,18 @@ async fn main() {
 			liteloader.launch(ctx.into_launch(vec![
 				"--tweakClass".to_string(),
 				"com.mumfrey.liteloader.launch.LiteLoaderTweaker".to_string(),
+			], true));
+		},
+		Subcommand::Rift { version, loader_version, mem, username } => {
+			let mut rift = Rift::default();
+
+			let ctx = McCtx { dirs, mp: &mp, opt_version: version, limit: mem.clone(), version_dir: None, opt_loader_version: loader_version, username: username.clone(), javaagent: false };
+
+			rift.install(ctx.clone()).await;
+
+			rift.launch(ctx.into_launch(vec![
+				"--tweakClass".to_string(),
+				"org.dimdev.riftloader.launch.RiftLoaderClientTweaker".to_string()
 			], true));
 		},
 		Subcommand::Risugami { version, mem, username } => {
@@ -234,40 +247,45 @@ async fn main() {
                 std::process::exit(-1);
             }
 		},
+
+		Subcommand::Mr { cmd } => {
+//				modrinth::ModrinthCmd::Search { query } => {
+//					let req = modrinth::ModrinthSearchRequest { query, facets: todo!(), index: todo!(), offset: todo!(), limit: todo!() };
+//
+//					modrinth::search(req, query, dirs, &mp).await;
+//				}
+//				modrinth::ModrinthCmd::Install { project_slug, version } => {
+//					modrinth::install(project_slug, version, dirs, &mp).await;
+//				}
+			cmd.handle(dirs, &mp).await;
+		},
+
         Subcommand::Open { target: OpenTarget::Game } => {
-            open::that(dirs.game_dir).unwrap();
+            open::that(dirs.game_dir()).unwrap();
         },
         Subcommand::Open { target: OpenTarget::Mods } => {
-            let path = dirs.game_dir.join("mods");
-            open::that(path).unwrap();
+            open::that(dirs.mods_dir()).unwrap();
         },
         Subcommand::Open { target: OpenTarget::ResourcePacks } => {
-            let path = dirs.game_dir.join("resourcepacks");
-            open::that(path).unwrap();
+            open::that(dirs.resourcepacks_dir()).unwrap();
         },
         Subcommand::Open { target: OpenTarget::Saves } => {
-            let path = dirs.game_dir.join("saves");
-            open::that(path).unwrap();
+            open::that(dirs.saves_dir()).unwrap();
         },
         Subcommand::Open { target: OpenTarget::Logs } => {
-            let path = dirs.game_dir.join("logs");
-            open::that(path).unwrap();
+            open::that(dirs.logs_dir()).unwrap();
         },
         Subcommand::Open { target: OpenTarget::Downloads } => {
-            let path = dirs.game_dir.join("downloads");
-            open::that(path).unwrap();
+            open::that(dirs.downloads_dir()).unwrap();
         },
         Subcommand::Open { target: OpenTarget::Data } => {
-            let path = dirs.game_dir.join("data");
-            open::that(path).unwrap();
+            open::that(dirs.data_dir()).unwrap();
         },
         Subcommand::Open { target: OpenTarget::Config } => {
-            let path = dirs.game_dir.join("config");
-            open::that(path).unwrap();
+            open::that(dirs.config_dir()).unwrap();
         },
         Subcommand::Open { target: OpenTarget::McOptions } => {
-            let path = dirs.game_dir.join("options.txt");
-            open::that(path).unwrap();
+            open::that(dirs.options_txt()).unwrap();
         },
         Subcommand::Versions => {
             let path = dirs.vers_dir;
@@ -299,7 +317,7 @@ async fn main() {
 				} else if fname.starts_with("babric-") {
 					("babric", "babric")
 				} else if fname.starts_with("labric-") {
-					("legacy_fabric", "legacy_fabric")
+					("labric", "legacy_fabric")
                 } else {
                     ("vanilla", "vanilla")
                 };

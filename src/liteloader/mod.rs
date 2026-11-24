@@ -5,7 +5,8 @@ use indicatif::MultiProgress;
 use crate::app::{McCtx, McLaunchCtx, McLoader};
 use crate::liteloader::schema::Liteloader;
 use crate::vanilla::schema::{Vanilla, VanillaVersionJson};
-use crate::version::{LiteLoaderLibrary, LiteLoaderVersions, MavenMetadataRoot};
+use crate::version::{LiteLoaderLibrary, LiteLoaderVersions};
+use crate::maven::MavenMetadataRoot;
 use crate::util;
 
 pub mod schema;
@@ -50,7 +51,7 @@ impl<'a> McLoader<'a> for Liteloader {
 
 		let vers = ctx.dirs.vers_dir.clone();
 		let ver_path = vers.join(format!("liteloader-{}", version));
-		util::create_dirs(vers, ver_path.clone());
+		util::create_dirs(ctx.dirs.clone(), ver_path.clone());
 
 		let entry = versions.get(&version).unwrap();
 		let repo_url = entry.repo.url.clone();
@@ -128,8 +129,23 @@ impl<'a> McLoader<'a> for Liteloader {
 
 		vanilla.install(ctx.clone()).await;
 
+		for poison in ["org/mcphackers", "org/ow2/asm/asm", "org/ow2/asm/asm-commons", "org/ow2/asm/asm-tree", "org/json/json/20230311"] {
+            let _ = fs::remove_dir_all(libs_dir.join(poison));
+        }
+
+        let asm_all = libs_dir.join("org/ow2/asm/asm-all/5.2/asm-all-5.2.jar");
+        if !asm_all.exists() {
+            let _ = fs::create_dir_all(asm_all.parent().unwrap());
+            let _ = util::download_async(
+                ctx.mp,
+                &format!("{}/org/ow2/asm/asm-all/5.2/asm-all-5.2.jar", MAVEN_CENTRAL),
+                &asm_all,
+                "Downloaded asm-all 5.2".to_string()
+            ).await.expect("Failed to download asm-all 5.2");
+        }
+
 		self.ver_dir = Some(ver_path);
-		self.main_class = "org.mcphackers.launchwrapper.Launch".to_string();
+		self.main_class = "net.minecraft.launchwrapper.Launch".to_string();
 
     }
 
@@ -142,7 +158,7 @@ impl<'a> McLoader<'a> for Liteloader {
         let text = fs::read_to_string(ver_dir.join("version.json")).expect("Failed to read version.json");
         let json: VanillaVersionJson = serde_json::from_str(&text).expect("Failed to parse version json");
 
-        Vanilla { json: Some(json), ver_dir: Some(ver_dir.clone()) }.launch(ctx);
+        Vanilla { json: Some(json), ver_dir: Some(ver_dir.clone()), main_class: self.main_class.clone(), retain_asm_all: true }.launch(ctx);
     }
 
     fn game_versions() -> String {
@@ -175,7 +191,7 @@ async fn resolve_snapshot_url(mp: &MultiProgress, base: &str, group_path: &str, 
 
     let text = util::download_text_no_save_async(mp, &metadata_url, format!("Snapshot metadata {}", artifact)).await.ok()?;
     let meta: MavenMetadataRoot = serde_xml_rs::from_str(&text).ok()?;
-    let snapshot = &meta.versioning.snapshot;
+    let snapshot = &meta.versioning.snapshot.unwrap();
     let base_ver = version.trim_end_matches("-SNAPSHOT");
 
     let classifier = classifier.map(|c| format!("-{}", c)).unwrap_or_default();
@@ -198,10 +214,10 @@ async fn download_library(mp: &MultiProgress, lib: &LiteLoaderLibrary, repo_url:
         .join(version)
         .join(format!("{}-{}.jar", artifact, version));
 
-    if lib.name.starts_with("net.minecraft:launchwrapper:") {
-        util::download_mcphackers_launchwrapper(mp, libs_dir).await;
-        return;
-    }
+    //if lib.name.starts_with("net.minecraft:launchwrapper:") {
+    //    util::download_mcphackers_launchwrapper(mp, libs_dir).await;
+    //    return;
+    //}
 
     if dest.exists() {
         return;

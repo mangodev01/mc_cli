@@ -54,15 +54,6 @@ pub fn maven_to_path(coords: String) -> String {
     format!("{}/{}/{}/{}-{}.jar", group_path, artifact_id, version, artifact_id, version)
 }
 
-#[derive(Clone)]
-pub enum FabricBase {
-    Quilt(bool),
-    Fabric,
-	Labric,
-	Babric,
-	Ornithe
-}
-
 #[derive(Deserialize, Debug, Clone)]
 #[allow(non_snake_case)]
 pub struct LiteLoaderMeta {
@@ -139,25 +130,3 @@ pub struct LiteLoaderVersions {
     pub versions: HashMap<String, LiteLoaderVersion>,
 }
 
-#[derive(Deserialize, Debug, Clone)]
-#[allow(non_snake_case)]
-pub struct MavenMetadataVersioning {
-    pub snapshot: MavenMetadataSnapshot,
-    pub lastUpdated: String,
-}
-
-#[derive(Deserialize, Debug, Clone)]
-#[allow(non_snake_case)]
-pub struct MavenMetadataSnapshot {
-    pub timestamp: String,
-    pub buildNumber: i32,
-}
-
-#[derive(Deserialize, Debug, Clone)]
-#[allow(non_snake_case)]
-pub struct MavenMetadataRoot {
-    pub groupId: String,
-    pub artifactId: String,
-    pub version: String,
-    pub versioning: MavenMetadataVersioning,
-}

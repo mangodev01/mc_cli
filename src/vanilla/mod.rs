@@ -189,29 +189,14 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		let libs = ver.join("libs");
 
-        //if ver.is_dir() {
-        //    println!("Launching vanilla {} with memory limit {}", version, ctx.limit);
-
-        //    let text = fs::read_to_string(ver.join("version.json"));
-        //    if text.is_ok() {
-        //        let text = text.unwrap();
-        //        let mut version_json_err = serde_json::Deserializer::from_str(&text);
-        //        let version_json_res = serde_path_to_error::deserialize::<_, VanillaVersionJson>(&mut version_json_err);
-        //        let version_json = match version_json_res {
-        //            Ok(val) => val,
-        //            Err(err) => panic!("err: {:#?}", err),
-        //        };
-
-        //        self.launch(version_json);
-        //    }
-        //}
-
-		util::create_dirs(vers, ver.to_path_buf());
+		util::create_dirs(ctx.dirs.clone(), ver.to_path_buf());
 
 		let ver_url = schema::get_ver_json_url(manifest, version.clone());
 
         let ver_json_path = ver.join("version.json");
         let client_jar_path = ver.join("client.jar");
+		println!("{}", ver_url);
+		println!("{:?}", ver_json_path);
 
 		let text = util::download_text_async(
             ctx.mp,
@@ -270,13 +255,17 @@ impl<'a> McLoader<'a> for Vanilla {
             .join("assets");
         let libs = ver_dir.join("libs");
 
-        let _ = fs::remove_dir_all(libs.join("org").join("ow2").join("asm").join("asm-all"));
+        if !self.retain_asm_all {
+            let _ = fs::remove_dir_all(libs.join("org").join("ow2").join("asm").join("asm-all"));
+        }
 
         let mut classpath_paths = util::list_files_recursively(&libs);
         classpath_paths.retain(|p| {
             matches!(p.extension().and_then(|e| e.to_str()), Some("jar" | "zip"))
         });
+        classpath_paths = util::launchwrapper_first(classpath_paths);
         classpath_paths.push(ver_dir.join("client.jar"));
+		classpath_paths.extend(ctx.extra_classpath);
         let classpath = if std::env::consts::OS == "windows" {
             classpath_paths
                 .iter()
@@ -294,7 +283,10 @@ impl<'a> McLoader<'a> for Vanilla {
         let mut jvm_args: Vec<String> = vec![format!("-Xmx{}", ctx.limit)];
 
         if ctx.javaagent {
-            let dir = std::fs::read_dir(game_dir.join("mods"));
+			let agents_dir = game_dir.join("agents");
+			let _ = std::fs::create_dir_all(&agents_dir);
+
+            let dir = std::fs::read_dir(agents_dir);
 
             if let Ok(dir) = dir {
                 for f in dir {
@@ -307,7 +299,7 @@ impl<'a> McLoader<'a> for Vanilla {
                     }
                 }
             } else if let Err(e) = dir {
-                eprintln!("there was an error while reading mods from mods dir: {e}");
+                eprintln!("there was an error while reading javaagent mods from javaagents dir: {e}");
             }
         }
 
@@ -411,7 +403,7 @@ impl<'a> McLoader<'a> for Vanilla {
                     .replace("${user_properties}", "{}")
                     .replace(
                         "${assets_index_name}",
-                        &ver_dir.file_name().unwrap().to_string_lossy(),
+                        &json.assetIndex.id,
                     )
                     .replace("${assets_root}", assets_dir.to_str().unwrap())
                     .replace("${game_assets}", assets_dir.to_str().unwrap())
@@ -422,7 +414,12 @@ impl<'a> McLoader<'a> for Vanilla {
         cmd.extend(jvm_args_resolved);
 
         if ctx.launchwrapper {
-            cmd.push("org.mcphackers.launchwrapper.Launch".to_owned());
+            let main = if self.main_class.is_empty() {
+                "org.mcphackers.launchwrapper.Launch".to_owned()
+            } else {
+                self.main_class.clone()
+            };
+            cmd.push(main);
         } else {
             cmd.push(json.mainClass.clone());
         }

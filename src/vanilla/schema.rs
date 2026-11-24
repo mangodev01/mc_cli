@@ -167,12 +167,14 @@ pub enum VanillaGameArgument {
 #[derive(Debug, Clone)]
 pub struct Vanilla {
     pub json: Option<VanillaVersionJson>,
-    pub ver_dir: Option<PathBuf>
+    pub ver_dir: Option<PathBuf>,
+    pub main_class: String,
+    pub retain_asm_all: bool,
 }
 
 impl Default for Vanilla {
     fn default() -> Self {
-        Self { json: None, ver_dir: None }
+        Self { json: None, ver_dir: None, main_class: String::new(), retain_asm_all: false }
     }
 }
 

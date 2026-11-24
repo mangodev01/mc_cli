@@ -1,4 +1,5 @@
 use std::{error::Error, fs::{self, File}, io::{Read, Write}, path::{Path, PathBuf}};
+
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 use reqwest::blocking::Client;
 use futures_util::StreamExt as _;
@@ -9,6 +10,56 @@ pub struct LauncherDirs {
 	pub game_dir: PathBuf,
 	pub assets_dir: PathBuf,
 	pub vers_dir: PathBuf
+}
+
+impl LauncherDirs {
+	pub fn mods_dir(&self) -> PathBuf {
+		self.game_dir.join("mods")
+	}
+
+	pub fn resourcepacks_dir(&self) -> PathBuf {
+		self.game_dir.join("resourcepacks")
+	}
+
+	pub fn saves_dir(&self) -> PathBuf {
+		self.game_dir.join("saves")
+	}
+
+	pub fn logs_dir(&self) -> PathBuf {
+		self.game_dir.join("logs")
+	}
+
+	pub fn downloads_dir(&self) -> PathBuf {
+		self.game_dir.join("downloads")
+	}
+
+	pub fn data_dir(&self) -> PathBuf {
+		self.game_dir.join("data")
+	}
+
+	pub fn config_dir(&self) -> PathBuf {
+		self.game_dir.join("config")
+	}
+
+	pub fn options_txt(&self) -> PathBuf {
+		self.game_dir.join("options.txt")
+	}
+
+	pub fn game_dir(&self) -> PathBuf {
+		self.game_dir.clone()
+	}
+
+	pub fn assets_dir(&self) -> PathBuf {
+		self.assets_dir.clone()
+	}
+
+	pub fn objects_dir(&self) -> PathBuf {
+		self.assets_dir.join("objects")
+	}
+
+	pub fn indexes_dir(&self) -> PathBuf {
+		self.assets_dir.join("indexes")
+	}
 }
 
 pub fn download_text(mp: &MultiProgress, url: &str, out: &Path, msg: String) -> Result<String, Box<dyn Error>> {
@@ -283,17 +334,48 @@ pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Pa
     }
 
     let _ = fs::remove_dir_all(libs_dir.join("net/minecraft/launchwrapper"));
+
+    let vanilla_lw = libs_dir.join("net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar");
+    let _ = fs::create_dir_all(vanilla_lw.parent().unwrap());
+    if !vanilla_lw.exists() {
+        match download_async(
+            mp,
+            "https://libraries.minecraft.net/net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar",
+            &vanilla_lw,
+            "Downloaded vanilla launchwrapper 1.12".to_owned(),
+        ).await {
+            Ok(bytes) if !bytes.is_empty() => {
+                println!("Downloaded net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar");
+            }
+            _ => {
+                let _ = fs::remove_file(&vanilla_lw);
+                eprintln!("Failed to download vanilla launchwrapper 1.12");
+            }
+        }
+    }
+}
+
+pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {
+    let mut front = Vec::new();
+    let mut rest = Vec::new();
+    for path in paths {
+        let s = path.to_string_lossy();
+        if s.contains("mcphackers") && s.contains("launchwrapper") {
+            front.push(path);
+        } else {
+            rest.push(path);
+        }
+    }
+    front.extend(rest);
+    front
 }
 
 
-pub fn create_dirs(vers: PathBuf, ver: PathBuf) {
-    let _ = fs::create_dir_all(vers.clone());
-    let _ = fs::create_dir(ver.clone());
-    let _ = fs::create_dir(vers.parent().unwrap().join("game"));
-    let _ = fs::create_dir(vers.parent().unwrap().join("game").join("mods"));
-    let _ = fs::create_dir(ver.join("libs"));
-    let _ = fs::create_dir(vers.parent().unwrap().join("assets"));
-	let _ = fs::create_dir(vers.parent().unwrap().join("assets").join("objects"));
-	let _ = fs::create_dir(vers.parent().unwrap().join("assets").join("indexes"));
+pub fn create_dirs(dirs: LauncherDirs, ver: PathBuf) {
+    let _ = fs::create_dir_all(dirs.game_dir());
+    let _ = fs::create_dir_all(dirs.mods_dir());
+    let _ = fs::create_dir_all(ver.join("libs"));
+	let _ = fs::create_dir_all(dirs.objects_dir());
+	let _ = fs::create_dir_all(dirs.indexes_dir());
 }
 

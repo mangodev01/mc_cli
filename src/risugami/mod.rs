@@ -148,7 +148,7 @@ impl<'a> McLoader<'a> for Risugami {
 		let text = std::fs::read_to_string(ver_dir.join("version.json")).expect("Failed to read version.json");
 		let json: VanillaVersionJson = serde_json::from_str(&text).expect("Failed to parse version json");
 
-		Vanilla { json: Some(json), ver_dir: Some(ver_dir.clone()) }.launch(ctx);
+		Vanilla { json: Some(json), ver_dir: Some(ver_dir.clone()), main_class: String::new(), retain_asm_all: false }.launch(ctx);
 	}
 
 	fn game_versions() -> String {
