@@ -140,7 +140,7 @@ impl<'a> McLoader<'a> for Babric {
 		let vers = ctx.dirs.vers_dir.clone();
 		let ver_path = vers.join(format!("babric-{}", ver.version.clone()));
 
-		util::create_dirs(vers, ver_path.clone());
+		util::create_dirs(ctx.dirs.clone(), ver_path.clone());
 
 		let mut vanilla = Vanilla::default();
 

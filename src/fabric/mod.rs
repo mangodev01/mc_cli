@@ -173,7 +173,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 		let vers = ctx.dirs.vers_dir.clone();
 		let ver_path = vers.join(format!("fabric-{}", ver.version.clone()));
 
-		util::create_dirs(vers, ver_path.clone());
+		util::create_dirs(ctx.dirs.clone(), ver_path.clone());
 
 		let mut vanilla = Vanilla::default();
 
@@ -288,7 +288,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 		}
 
 		let status = process.wait().expect("Failed to wait for child");
-		println!("Exited with {}", status);
+		println!("exited with {}", status);
     }
 
     fn game_versions() -> String {
