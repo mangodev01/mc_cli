@@ -10,7 +10,7 @@ use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 use sha1::Digest as _;
 use tokio::io::AsyncReadExt as _;
 
-use crate::{app::OpenTarget, modrinth::schema::ModrinthProjectType};
+use crate::{app::OpenTarget, conf, modrinth::schema::ModrinthProjectType};
 
 #[macro_export]
 macro_rules! dbg_dev {
@@ -390,6 +390,37 @@ pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 	}
 	front.extend(rest);
 	front
+}
+
+#[cfg(unix)]
+fn symlink_dir<P: AsRef<Path>, Q: AsRef<Path>>(
+    original: P,
+    link: Q,
+) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(original, link)
+}
+
+#[cfg(windows)]
+fn symlink_dir<P: AsRef<Path>, Q: AsRef<Path>>(
+    original: P,
+    link: Q,
+) -> std::io::Result<()> {
+    std::os::windows::fs::symlink_dir(original, link)
+}
+
+pub fn resolve_game_dir(dirs: LauncherDirs, ver_dir: PathBuf, conf: conf::Conf) -> PathBuf {
+	match conf.game.game_dir_mode {
+		conf::GameDirMode::Shared => dirs.game_dir(),
+		conf::GameDirMode::Separate => ver_dir.join("game"),
+		conf::GameDirMode::SharedSaves => {
+			let game_dir = ver_dir.join("game");
+
+			let _ = std::fs::create_dir_all(&game_dir);
+			let _ = symlink_dir(game_dir.join("saves"), dirs.game_dir().join("saves"));
+
+			game_dir
+		},
+	}
 }
 
 pub fn create_ver_dirs(ver: PathBuf) {

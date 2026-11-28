@@ -268,7 +268,7 @@ impl<'a> McLoader<'a> for Babric {
 
 		println!("Launching minecraft client...");
 		let main_class = dbg_dev!(&self.main_class);
-		let game_dir = ver_dir.join("game");
+		let game_dir = util::resolve_game_dir(ctx.dirs, ver_dir.into(), ctx.conf);
 		let _ = fs::create_dir_all(&game_dir);
 
 		let mut classpath: String = "".to_owned();
@@ -301,18 +301,7 @@ impl<'a> McLoader<'a> for Babric {
 		cmd.push(classpath);
 		cmd.push(main_class.clone());
 		cmd.push("--gameDir".to_string());
-		let game_dir = dbg_dev!(
-			ver_dir
-				.parent()
-				.unwrap()
-				.parent()
-				.unwrap()
-				.join("game")
-				.to_str()
-				.unwrap()
-				.to_owned()
-		);
-		cmd.push(game_dir.clone());
+		cmd.push(game_dir.to_string_lossy().to_string());
 
 		cmd.push("--assetsDir".to_string());
 		let assets_dir = dbg_dev!(

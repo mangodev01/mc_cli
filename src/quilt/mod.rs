@@ -8,19 +8,12 @@ use indicatif::MultiProgress;
 use uuid::Uuid;
 
 use crate::{
-	app::{McCtx, McLaunchCtx, McLoader},
-	dbg_dev,
-	fabric::{
+	app::{McCtx, McLaunchCtx, McLoader}, dbg_dev, fabric::{
 		self,
 		schema::{
 			Fabric, FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion,
 		},
-	},
-	mem,
-	quilt::schema::Quilt,
-	util,
-	vanilla::schema::Vanilla,
-	version,
+	}, mem, quilt::schema::Quilt, util, vanilla::schema::Vanilla, version,
 };
 
 pub mod schema;
@@ -319,7 +312,7 @@ impl<'a> McLoader<'a> for schema::Quilt {
 
 		println!("Launching minecraft client...");
 		dbg_dev!(&self.main_class);
-		let game_dir = ver_dir.join("game");
+		let game_dir = util::resolve_game_dir(ctx.dirs, ver_dir.into(), ctx.conf);
 		let _ = std::fs::create_dir_all(&game_dir);
 
 		let mut classpath: String = "".to_owned();
@@ -352,18 +345,7 @@ impl<'a> McLoader<'a> for schema::Quilt {
 		cmd.push(classpath);
 		cmd.push(self.main_class.clone());
 		cmd.push("--gameDir".to_string());
-		let game_dir = dbg_dev!(
-			ver_dir
-				.parent()
-				.unwrap()
-				.parent()
-				.unwrap()
-				.join("game")
-				.to_str()
-				.unwrap()
-				.to_owned()
-		);
-		cmd.push(game_dir.clone());
+		cmd.push(game_dir.to_string_lossy().to_string());
 
 		cmd.push("--assetsDir".to_string());
 		let assets_dir = dbg_dev!(
