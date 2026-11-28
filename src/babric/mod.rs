@@ -9,12 +9,18 @@ use indicatif::MultiProgress;
 use uuid::Uuid;
 
 use crate::{
-	app::{McCtx, McLaunchCtx, McLoader}, babric::schema::Babric, dbg_dev, fabric::{
+	app::{McCtx, McLaunchCtx, McLoader},
+	babric::schema::Babric,
+	dbg_dev,
+	fabric::{
 		get_ver,
 		schema::{
 			Fabric, FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion,
 		},
-	}, mem, util, vanilla::schema::Vanilla, version,
+	},
+	mem, util,
+	vanilla::schema::Vanilla,
+	version,
 };
 
 pub mod schema;
@@ -219,7 +225,7 @@ impl<'a> McLoader<'a> for Babric {
 		let vers = ctx.dirs.vers_dir.clone();
 		let ver_path = vers.join(format!("babric-{}", ver.version.clone()));
 
-		util::create_dirs(ctx.dirs.clone(), ver_path.clone());
+		util::create_ver_dirs(ctx.dirs.clone(), ver_path.clone());
 
 		let mut vanilla = Vanilla::default();
 

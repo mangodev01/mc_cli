@@ -118,7 +118,7 @@ impl<'a> McLoader<'a> for Rift {
 		let lib_path = ver_path.join("libs");
 		let jar_path = ver_path.join("rift.jar");
 
-		util::create_dirs(ctx.dirs.clone(), ver_path.clone());
+		util::create_ver_dirs(ctx.dirs.clone(), ver_path.clone());
 
 		for dep in pom.dependencies.dependency {
 			Self::download_dep(ctx.mp, &dep, &lib_path).await;

@@ -152,8 +152,7 @@ impl Loader {
 				| Self::Liteloader
 				| Self::Ornithe
 				| Self::Quilt
-				| Self::Rift
-				| Self::Risugami
+				| Self::Rift | Self::Risugami
 		)
 	}
 }
