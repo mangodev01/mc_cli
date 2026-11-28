@@ -6,8 +6,10 @@ pub struct Labric {
 }
 
 impl Default for Labric {
-    fn default() -> Self {
-        Self { main_class: "".to_string(), ver_dir: None }
-    }
+	fn default() -> Self {
+		Self {
+			main_class: "".to_string(),
+			ver_dir: None,
+		}
+	}
 }
-

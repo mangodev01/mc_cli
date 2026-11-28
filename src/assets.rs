@@ -4,11 +4,11 @@ use serde::Deserialize;
 
 #[derive(Deserialize, Debug)]
 pub struct AssetIndexJson {
-    pub objects: HashMap<String, Object>
+	pub objects: HashMap<String, Object>,
 }
 
 #[derive(Deserialize, Debug)]
 pub struct Object {
-    pub hash: String,
-    pub size: i32,
+	pub hash: String,
+	pub size: i32,
 }

@@ -6,7 +6,10 @@ pub struct Risugami {
 }
 
 impl Default for Risugami {
-    fn default() -> Self {
-        Self { main_class: "".to_string(), ver_dir: None }
-    }
+	fn default() -> Self {
+		Self {
+			main_class: "".to_string(),
+			ver_dir: None,
+		}
+	}
 }

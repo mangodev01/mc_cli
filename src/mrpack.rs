@@ -1,4 +1,8 @@
-use std::{collections::HashMap, io::{Cursor, Read as _}, path::PathBuf};
+use std::{
+	collections::HashMap,
+	io::{Cursor, Read as _},
+	path::PathBuf,
+};
 
 use crate::util::{self, LauncherDirs};
 
@@ -6,7 +10,7 @@ use crate::util::{self, LauncherDirs};
 #[serde(rename_all = "camelCase")]
 pub struct MrpackEnv {
 	pub client: SideType,
-	pub server: SideType
+	pub server: SideType,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -18,7 +22,7 @@ pub enum SideType {
 	Optional,
 
 	#[serde(rename = "unsupported")]
-	Unsupported
+	Unsupported,
 }
 
 fn empty_hashmap() -> HashMap<String, String> {
@@ -77,12 +81,9 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 
 	let mut index_json = String::new();
 
-	match index.read_to_string(&mut index_json) {
-		Err(e) => {
-			eprintln!("failed to read modrinth.index.json from mrpack: {e}");
-			std::process::exit(-1);
-		},
-		_ => {}
+	if let Err(e) = index.read_to_string(&mut index_json) {
+		eprintln!("failed to read modrinth.index.json from mrpack: {e}");
+		std::process::exit(-1);
 	};
 
 	let parsed: MrpackIndexJson = match serde_json::from_str(&index_json) {
@@ -98,12 +99,16 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 		std::process::exit(-1);
 	}
 
-	println!("are you sure you wanna install '{}' version {}?", parsed.name, parsed.version_id);
+	println!(
+		"are you sure you wanna install '{}' version {}?",
+		parsed.name, parsed.version_id
+	);
 	if let Some(summary) = parsed.summary {
 		println!("[{}]", summary);
 	}
 
-	let all = parsed.files
+	let all = parsed
+		.files
 		.iter()
 		.map(|file| {
 			let dependencies = file
@@ -115,14 +120,12 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 
 			format!("{} [{}]", file.path, dependencies)
 		})
-	.collect::<Vec<_>>();
+		.collect::<Vec<_>>();
 
 	for f in all {
-		let mods = f
-			.strip_prefix("mods/").unwrap_or(&f);
+		let mods = f.strip_prefix("mods/").unwrap_or(&f);
 
-		let res = &mods
-			.strip_prefix("resourcepacks/").unwrap_or(&mods);
+		let res = &mods.strip_prefix("resourcepacks/").unwrap_or(mods);
 
 		println!("| {}", res);
 	}
@@ -135,9 +138,8 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 	let lower_buf = buf.to_lowercase();
 	let buf = lower_buf.trim();
 
-	if buf == "yes" || buf == "y" || buf == "yea" || buf == "ye" || buf == "" {
+	if buf == "yes" || buf == "y" || buf == "yea" || buf == "ye" || buf.is_empty() {
 		for file in parsed.files {
-
 			if file.env.client == SideType::Unsupported {
 				println!("skipping {} - unsupported for client-side", file.path);
 				continue;
@@ -146,12 +148,19 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 			let mut file_downloaded = false;
 
 			for download in file.downloads {
-				let res = match util::download_async(&mp, &download, &dirs.game_dir.join(&file.path), format!("downloaded {}", file.path)).await {
+				let res = match util::download_async(
+					&mp,
+					&download,
+					&dirs.game_dir.join(&file.path),
+					format!("downloaded {}", file.path),
+				)
+				.await
+				{
 					Ok(res) => {
 						file_downloaded = true;
 						res
-					},
-					Err(_) => continue
+					}
+					Err(_) => continue,
 				};
 			}
 

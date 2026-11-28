@@ -6,7 +6,10 @@ pub struct Liteloader {
 }
 
 impl Default for Liteloader {
-    fn default() -> Self {
-        Self { main_class: "".to_string(), ver_dir: None }
-    }
+	fn default() -> Self {
+		Self {
+			main_class: "".to_string(),
+			ver_dir: None,
+		}
+	}
 }

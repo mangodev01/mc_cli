@@ -7,8 +7,11 @@ pub struct Quilt {
 }
 
 impl Default for Quilt {
-    fn default() -> Self {
-        Self { main_class: "".to_string(), snapshot: false, ver_dir: None }
-    }
+	fn default() -> Self {
+		Self {
+			main_class: "".to_string(),
+			snapshot: false,
+			ver_dir: None,
+		}
+	}
 }
-

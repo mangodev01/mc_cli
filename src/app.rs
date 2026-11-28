@@ -8,42 +8,42 @@ use crate::{modrinth, util::LauncherDirs};
 #[derive(Parser, Debug)]
 #[clap(name = "mc_cli", version = "0.0.1")]
 pub struct App {
-    #[clap(subcommand)]
-    pub command: Subcommand,
+	#[clap(subcommand)]
+	pub command: Subcommand,
 }
 
 #[derive(clap::Subcommand, Debug)]
 pub enum Subcommand {
-    Vanilla {
-        version: Option<String>,
+	Vanilla {
+		version: Option<String>,
 
-        #[clap(short, long, default_value = "10G")]
-        mem: String,
+		#[clap(short, long, default_value = "10G")]
+		mem: String,
 
-        #[clap(short, long, default_value = "Player")]
-        username: String,
-    },
-	Javaagent {
-        version: Option<String>,
-
-        #[clap(short, long, default_value = "10G")]
-        mem: String,
-
-        #[clap(short, long, default_value = "Player")]
-        username: String,
+		#[clap(short, long, default_value = "Player")]
+		username: String,
 	},
-    Fabric {
-        version: Option<String>,
+	Javaagent {
+		version: Option<String>,
 
-        #[clap(short, long)]
-        loader_version: Option<String>,
+		#[clap(short, long, default_value = "10G")]
+		mem: String,
 
-        #[clap(short, long, default_value = "10G")]
-        mem: String,
+		#[clap(short, long, default_value = "Player")]
+		username: String,
+	},
+	Fabric {
+		version: Option<String>,
 
-        #[clap(short, long, default_value = "Player")]
-        username: String,
-    },
+		#[clap(short, long)]
+		loader_version: Option<String>,
+
+		#[clap(short, long, default_value = "10G")]
+		mem: String,
+
+		#[clap(short, long, default_value = "Player")]
+		username: String,
+	},
 	Labric {
 		version: Option<String>,
 
@@ -78,103 +78,101 @@ pub enum Subcommand {
 		#[clap(short, long, default_value = "Player")]
 		username: String,
 	},
-    Quilt {
-        version: Option<String>,
-
-        #[clap(short, long)]
-        loader_version: Option<String>,
-
-        #[clap(short, long, default_value = "10G")]
-        mem: String,
-
-        #[clap(short, long, default_value = "false")]
-        use_release: bool,
-
-        #[clap(short, long, default_value = "Player")]
-        username: String,
-    },
-    Liteloader {
-        version: Option<String>,
-
-        #[clap(short, long)]
-        loader_version: Option<String>,
-
-        #[clap(short, long, default_value = "10G")]
-        mem: String,
-
-        #[clap(short, long, default_value = "Player")]
-        username: String,
-    },
-    Rift {
+	Quilt {
 		version: Option<String>,
 
 		#[clap(short, long)]
-        loader_version: Option<String>,
+		loader_version: Option<String>,
 
-        #[clap(short, long, default_value = "10G")]
-        mem: String,
+		#[clap(short, long, default_value = "10G")]
+		mem: String,
 
-        #[clap(short, long, default_value = "Player")]
-        username: String,
-    },
+		#[clap(short, long, default_value = "false")]
+		use_release: bool,
+
+		#[clap(short, long, default_value = "Player")]
+		username: String,
+	},
+	Liteloader {
+		version: Option<String>,
+
+		#[clap(short, long)]
+		loader_version: Option<String>,
+
+		#[clap(short, long, default_value = "10G")]
+		mem: String,
+
+		#[clap(short, long, default_value = "Player")]
+		username: String,
+	},
+	Rift {
+		version: Option<String>,
+
+		#[clap(short, long)]
+		loader_version: Option<String>,
+
+		#[clap(short, long, default_value = "10G")]
+		mem: String,
+
+		#[clap(short, long, default_value = "Player")]
+		username: String,
+	},
 	Risugami {
 		version: Option<String>,
 
-        #[clap(short, long, default_value = "10G")]
-        mem: String,
+		#[clap(short, long, default_value = "10G")]
+		mem: String,
 
-        #[clap(short, long, default_value = "Player")]
-        username: String,
+		#[clap(short, long, default_value = "Player")]
+		username: String,
 	},
 	#[command(about = "Install a modpack from an .mrpack")]
-	Install {
-		mrpack: PathBuf
-	},
+	Install { mrpack: PathBuf },
 	#[command(about = "Modrinth integration")]
 	#[clap(aliases = &["mr", "m"])]
 	Modrinth {
 		#[command(subcommand)]
 		cmd: modrinth::cli::ModrinthKindCmd,
 	},
-    #[command(about = "List versions")]
+	#[command(about = "List versions")]
 	#[clap(aliases = &["v"])]
-    Versions,
-    #[command(about = "Open directories or files with the preferred application")]
+	Versions,
+	#[command(about = "Open directories or files with the preferred application")]
 	#[clap(aliases = &["o", "op"])]
-    Open {
-        #[command(subcommand)]
-        target: OpenTarget,
-    },
+	Open {
+		#[command(subcommand)]
+		target: OpenTarget,
+	},
 }
 
 #[derive(clap::Subcommand, Debug)]
 pub enum OpenTarget {
-    #[command(about = "Opens the game directory")]
-    Game,
-    #[command(about = "Opens the mods directory")]
+	#[command(about = "Opens the game directory")]
+	Game,
+	#[command(about = "Opens the mods directory")]
 	#[clap(alias = "mod")]
-    Mods,
-    #[command(about = "Opens the resource packs directory")]
+	Mods,
+	#[command(about = "Opens the resource packs directory")]
 	#[clap(alias = "rp")]
-    ResourcePacks,
-    #[command(about = "Opens the logs directory")]
+	ResourcePacks,
+	#[command(about = "Opens the logs directory")]
 	#[clap(alias = "log")]
-    Logs,
-    #[command(about = "Opens the saves directory")]
+	Logs,
+	#[command(about = "Opens the saves directory")]
 	#[clap(aliases = &["worlds", "levels"])]
-    Saves,
-    #[command(about = "Opens the downloads directory")]
-    Downloads,
-    #[command(about = "Opens the data directory")]
-    Data,
-    #[command(about = "Opens the config directory")]
+	Saves,
+	#[command(about = "Opens the downloads directory")]
+	Downloads,
+	#[command(about = "Opens the data directory")]
+	Data,
+	#[command(about = "Opens the config directory")]
 	#[clap(alias = "conf")]
-    Config,
+	Config,
 	#[command(about = "Opens the shader directory")]
 	#[clap(alias = "shaders")]
 	Shader,
-    #[command(about = "Opens options.txt")]
-    McOptions,
+	#[command(about = "Opens options.txt")]
+	McOptions,
 }
 
 #[derive(Debug, Clone)]
@@ -197,11 +195,16 @@ pub struct McLaunchCtx {
 	pub javaagent: bool,
 	pub extra_game_args: Vec<String>,
 	pub extra_classpath: Vec<PathBuf>,
-	pub launchwrapper: bool
+	pub launchwrapper: bool,
 }
 
 impl<'a> McCtx<'a> {
-	pub fn into_launch_pro(self, extra_game_args: Vec<String>, extra_classpath: Vec<PathBuf>, launchwrapper: bool) -> McLaunchCtx {
+	pub fn into_launch_pro(
+		self,
+		extra_game_args: Vec<String>,
+		extra_classpath: Vec<PathBuf>,
+		launchwrapper: bool,
+	) -> McLaunchCtx {
 		McLaunchCtx {
 			dirs: self.dirs,
 			limit: self.limit,
@@ -247,4 +250,3 @@ pub trait McLoader<'a> {
 
 	fn id() -> String;
 }
-
