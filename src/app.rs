@@ -6,7 +6,7 @@ use indicatif::MultiProgress;
 use crate::{modrinth, util::LauncherDirs};
 
 #[derive(Parser, Debug)]
-#[clap(name = "mc_cli", version = "0.0.1")]
+#[clap(name = "mc_cli", version = env!("CARGO_PKG_VERSION"))]
 pub struct App {
 	#[clap(subcommand)]
 	pub command: Subcommand,

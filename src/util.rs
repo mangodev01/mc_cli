@@ -11,6 +11,16 @@ use reqwest::blocking::Client;
 
 use crate::modrinth::schema::ModrinthProjectType;
 
+#[macro_export]
+macro_rules! dbg_dev {
+	($val:expr $(,)?) => {{
+		let val = $val;
+		#[cfg(debug_assertions)]
+		eprintln!("[{}:{}] {} = {:#?}", file!(), line!(), stringify!($val), &val);
+		val
+	}};
+}
+
 #[derive(Debug, Clone)]
 pub struct LauncherDirs {
 	pub root_dir: PathBuf,
