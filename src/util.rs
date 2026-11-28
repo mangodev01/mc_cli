@@ -4,15 +4,34 @@ use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 use reqwest::blocking::Client;
 use futures_util::StreamExt as _;
 
+use crate::modrinth::schema::ModrinthProjectType;
+
 #[derive(Debug, Clone)]
 pub struct LauncherDirs {
 	pub root_dir: PathBuf,
 	pub game_dir: PathBuf,
 	pub assets_dir: PathBuf,
-	pub vers_dir: PathBuf
+	pub vers_dir: PathBuf,
+	pub temp_dir: PathBuf
 }
 
 impl LauncherDirs {
+	pub fn from_pdirs(dirs: directories::ProjectDirs) -> Self {
+		let launcher_dir = dirs.data_dir();
+
+		let _ = std::fs::create_dir_all(dirs.cache_dir());
+
+		let temp_dir = dirs.cache_dir().to_path_buf();
+
+		Self {
+			root_dir: launcher_dir.to_path_buf(),
+			game_dir: launcher_dir.join("game"),
+			assets_dir: launcher_dir.join("assets"),
+			vers_dir: launcher_dir.join("vers"),
+			temp_dir
+		}
+	}
+
 	pub fn mods_dir(&self) -> PathBuf {
 		self.game_dir.join("mods")
 	}
@@ -45,6 +64,10 @@ impl LauncherDirs {
 		self.game_dir.join("options.txt")
 	}
 
+	pub fn shaders_dir(&self) -> PathBuf {
+		self.game_dir.join("shaderpacks")
+	}
+
 	pub fn game_dir(&self) -> PathBuf {
 		self.game_dir.clone()
 	}
@@ -59,6 +82,19 @@ impl LauncherDirs {
 
 	pub fn indexes_dir(&self) -> PathBuf {
 		self.assets_dir.join("indexes")
+	}
+
+	pub fn dir_for_modrinth(&self, kind: &ModrinthProjectType) -> Option<PathBuf> {
+		match kind {
+			ModrinthProjectType::Mod => Some(self.mods_dir()),
+			ModrinthProjectType::ResourcePack => Some(self.resourcepacks_dir()),
+
+			// TODO: ask for world to install the datapack to
+			ModrinthProjectType::DataPack => None,
+
+			ModrinthProjectType::Shader => Some(self.shaders_dir()),
+			ModrinthProjectType::Modpack => Some(self.temp_dir.clone()),
+		}
 	}
 }
 

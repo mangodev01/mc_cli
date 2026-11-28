@@ -131,13 +131,16 @@ pub enum Subcommand {
 		mrpack: PathBuf
 	},
 	#[command(about = "Modrinth integration")]
-	Mr {
-		#[command(flatten)]
-		cmd: modrinth::ModrinthCmd,
+	#[clap(aliases = &["mr", "m"])]
+	Modrinth {
+		#[command(subcommand)]
+		cmd: modrinth::cli::ModrinthKindCmd,
 	},
     #[command(about = "List versions")]
+	#[clap(aliases = &["v"])]
     Versions,
     #[command(about = "Open directories or files with the preferred application")]
+	#[clap(aliases = &["o", "op"])]
     Open {
         #[command(subcommand)]
         target: OpenTarget,
@@ -149,19 +152,27 @@ pub enum OpenTarget {
     #[command(about = "Opens the game directory")]
     Game,
     #[command(about = "Opens the mods directory")]
+	#[clap(alias = "mod")]
     Mods,
     #[command(about = "Opens the resource packs directory")]
+	#[clap(alias = "rp")]
     ResourcePacks,
     #[command(about = "Opens the logs directory")]
+	#[clap(alias = "log")]
     Logs,
     #[command(about = "Opens the saves directory")]
+	#[clap(aliases = &["worlds", "levels"])]
     Saves,
     #[command(about = "Opens the downloads directory")]
     Downloads,
     #[command(about = "Opens the data directory")]
     Data,
     #[command(about = "Opens the config directory")]
+	#[clap(alias = "conf")]
     Config,
+	#[command(about = "Opens the shader directory")]
+	#[clap(alias = "shaders")]
+	Shader,
     #[command(about = "Opens options.txt")]
     McOptions,
 }
