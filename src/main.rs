@@ -66,8 +66,6 @@ async fn run_tweak<L: for<'a> McLoader<'a> + Default>(
 
 #[tokio::main]
 async fn main() {
-	let app = app::App::parse();
-
 	let pdirs = ProjectDirs::from("me", "illia", "mc_cli").unwrap();
 	let dirs = util::LauncherDirs::from_pdirs(pdirs);
 
@@ -82,9 +80,16 @@ async fn main() {
 				}
 			}
 		} else {
-			conf::Conf::default()
+			let conf = conf::Conf::default();
+			let txt = toml::to_string_pretty(&conf).unwrap();
+
+			let _ = std::fs::write(dirs.launcher_config(), txt);
+
+			conf
 		}
 	};
+
+	let app = app::App::parse();
 
 	match app.command {
 		Subcommand::Vanilla(a) => run::<Vanilla>(a, conf, dirs).await,

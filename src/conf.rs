@@ -12,17 +12,31 @@ pub struct Conf {
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct GameConf {
-	pub separate_game_dirs: bool
+	/// whether or not to separate game directories for each version (default: false)
+	pub game_dir_mode: GameDirMode
+}
+
+#[derive(Deserialize, Serialize, Debug, Clone)]
+pub enum GameDirMode {
+	/// use the same game directory for all versions
+	Shared,
+
+	/// use a different game directory for each version
+	Separate,
+
+	/// same as separate, but symlink saves to the same directory
+	SharedSaves
 }
 
 impl Default for GameConf {
     fn default() -> Self {
-        Self { separate_game_dirs: false }
+        Self { game_dir_mode: GameDirMode::Shared }
     }
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct DownloadsConf {
+	/// whether or not to verify file hashes (if available) (default: false)
 	pub verify_hashes: bool
 }
 

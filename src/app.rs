@@ -192,6 +192,7 @@ pub struct McCtx<'a> {
 #[derive(Debug, Clone)]
 pub struct McLaunchCtx {
 	pub conf: conf::Conf,
+	pub dirs: LauncherDirs,
 	pub limit: String,
 	pub username: String,
 	pub javaagent: bool,
@@ -204,6 +205,7 @@ impl<'a> McCtx<'a> {
 	pub fn into_launch(self, extra_game_args: Vec<String>, launchwrapper: bool) -> McLaunchCtx {
 		McLaunchCtx {
 			conf: self.conf,
+			dirs: self.dirs,
 			limit: self.limit,
 			username: self.username,
 			javaagent: self.javaagent,
