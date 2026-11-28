@@ -33,7 +33,6 @@ pub fn get_ver(versions: Vec<FabricVersion>, version: String) -> FabricVersion {
 
 pub async fn down_intermediary(
 	mp: &MultiProgress,
-	loader: &FabricLoaderVersion,
 	version: &FabricVersion,
 	ver: PathBuf,
 ) {
@@ -88,7 +87,7 @@ pub async fn down(
 	version: &FabricVersion,
 	ver: PathBuf,
 ) -> FabricLoaderJSON {
-	down_intermediary(mp, loader, version, ver.clone()).await;
+	down_intermediary(mp, version, ver.clone()).await;
 
 	let loader_jar_url = format!("{}{}", Fabric::maven(), loader.jar_path(Fabric::id()));
 
@@ -237,11 +236,12 @@ impl<'a> McLoader<'a> for schema::Fabric {
 		let vers = ctx.dirs.vers_dir.clone();
 		let ver_path = vers.join(format!("fabric-{}", ver.version.clone()));
 
-		util::create_ver_dirs(ctx.dirs.clone(), ver_path.clone());
+		util::create_ver_dirs(ver_path.clone());
 
 		let mut vanilla = Vanilla::default();
 
 		let ctx = McCtx {
+			conf: ctx.conf,
 			mp: ctx.mp,
 			opt_version: Some(ver.version.clone()),
 			limit: ctx.limit.clone(),
@@ -317,7 +317,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 		};
 
 		println!("Launching minecraft client...");
-		let main_class = dbg_dev!(&self.main_class);
+		dbg_dev!(&self.main_class);
 		let game_dir = ver_dir.join("game");
 		let _ = fs::create_dir_all(&game_dir);
 

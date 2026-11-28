@@ -4,6 +4,8 @@ use std::{
 	path::PathBuf,
 };
 
+use color_print::ceprintln;
+
 use crate::util::{self, LauncherDirs};
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
@@ -99,18 +101,21 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 		std::process::exit(-1);
 	}
 
-	println!(
-		"are you sure you wanna install '{}' version {}?",
+	let mut prompt = String::new();
+
+	prompt.push_str(&format!(
+		"are you sure you wanna install '{}' version {}?\n",
 		parsed.name, parsed.version_id
-	);
+	));
+
 	if let Some(summary) = parsed.summary {
-		println!("[{}]", summary);
+		prompt.push_str(&format!("[{}]\n", summary));
 	}
 
-	let all = parsed
+	parsed
 		.files
 		.iter()
-		.map(|file| {
+		.for_each(|file| {
 			let dependencies = file
 				.dependencies
 				.iter()
@@ -118,27 +123,21 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 				.collect::<Vec<_>>()
 				.join(", ");
 
-			format!("{} [{}]", file.path, dependencies)
-		})
-		.collect::<Vec<_>>();
+			let f = format!("{} [{}]", file.path, dependencies);
 
-	for f in all {
-		let mods = f.strip_prefix("mods/").unwrap_or(&f);
+			let mods = f.strip_prefix("mods/").unwrap_or(&f);
 
-		let res = &mods.strip_prefix("resourcepacks/").unwrap_or(mods);
+			let res = &mods.strip_prefix("resourcepacks/").unwrap_or(mods);
 
-		println!("| {}", res);
-	}
+			prompt.push_str(&format!("| {}\n", res));
+		});
 
-	println!("> [Y/n] ");
+	let confirmed = inquire::prompt_confirmation(prompt).unwrap_or_else(|e| {
+		ceprintln!("<r>failed to prompt confirmation for installing modpack: {}</r>", e);
+		std::process::exit(-1);
+	});
 
-	let mut buf = String::new();
-	let _ = std::io::stdin().read_line(&mut buf);
-
-	let lower_buf = buf.to_lowercase();
-	let buf = lower_buf.trim();
-
-	if buf == "yes" || buf == "y" || buf == "yea" || buf == "ye" || buf.is_empty() {
+	if confirmed {
 		for file in parsed.files {
 			if file.env.client == SideType::Unsupported {
 				println!("skipping {} - unsupported for client-side", file.path);
@@ -148,18 +147,13 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 			let mut file_downloaded = false;
 
 			for download in file.downloads {
-				let res = match util::download_async(
+				match util::download_async(
 					&mp,
 					&download,
 					&dirs.game_dir.join(&file.path),
 					format!("downloaded {}", file.path),
-				)
-				.await
-				{
-					Ok(res) => {
-						file_downloaded = true;
-						res
-					}
+				).await {
+					Ok(_) => file_downloaded = true,
 					Err(_) => continue,
 				};
 			}

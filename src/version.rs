@@ -1,34 +1,17 @@
 use std::collections::HashMap;
 
 use serde::Deserialize;
-use uuid::Uuid;
-
-#[derive(Clone, Copy)]
-pub struct FabricLike<'a> {
-	pub game_versions: &'a str,
-	pub loader_versions: &'a str,
-	pub intermediary_versions: &'a str,
-	pub maven: &'a str,
-	pub id: &'a str,
-}
 
 #[derive(Deserialize, Debug)]
 pub struct McArchiveModVersion {
 	pub files: Vec<McArchiveModFile>,
-	pub uuid: Uuid,
 	pub name: String,
-	pub page_url: String,
-	pub description: String,
 }
 
 #[derive(Deserialize, Debug)]
 pub struct McArchiveModFile {
-	pub uuid: Uuid,
 	pub sha256: String,
 	pub name: String,
-	pub description: String,
-	pub page_url: String,
-	pub redirect_url: String,
 	pub archive_url: Option<String>,
 }
 
@@ -57,35 +40,15 @@ pub fn maven_to_path(coords: String) -> String {
 }
 
 #[derive(Deserialize, Debug, Clone)]
-#[allow(non_snake_case)]
-pub struct LiteLoaderMeta {
-	pub description: String,
-	pub authors: String,
-	pub url: String,
-	pub updated: String,
-	pub updatedTime: u64,
-}
-
-#[derive(Deserialize, Debug, Clone)]
 pub struct LiteLoaderRepo {
-	pub stream: String,
-	pub r#type: String,
 	pub url: String,
-	pub classifier: String,
 }
 
 #[derive(Deserialize, Debug, Clone)]
-#[allow(non_snake_case)]
+#[serde(rename_all = "camelCase")]
 pub struct LiteLoaderTweaks {
-	pub tweakClass: String,
 	pub libraries: Vec<LiteLoaderLibrary>,
-	pub stream: String,
-	pub file: String,
 	pub version: String,
-	pub build: String,
-	pub md5: String,
-	pub timestamp: String,
-	pub lastSuccessfulBuild: i32,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -109,15 +72,10 @@ pub struct LiteLoaderVersion {
 }
 
 #[derive(Deserialize, Debug, Clone)]
-#[allow(non_snake_case)]
+#[serde(rename_all = "camelCase")]
 pub struct LiteLoaderArtifacts {
-	pub tweakClass: String,
 	pub libraries: Vec<LiteLoaderLibrary>,
-	pub stream: String,
 	pub file: String,
-	pub version: String,
-	pub md5: String,
-	pub timestamp: String,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -128,6 +86,5 @@ pub struct LiteLoaderArtifact {
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct LiteLoaderVersions {
-	pub meta: LiteLoaderMeta,
 	pub versions: HashMap<String, LiteLoaderVersion>,
 }

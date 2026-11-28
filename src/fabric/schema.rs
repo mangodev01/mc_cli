@@ -30,14 +30,6 @@ pub struct FabricLoaderVersion {
 }
 
 impl FabricLoaderVersion {
-	pub fn split(&self) -> (&str, &str) {
-		let arr = self.version.split(&self.separator).collect::<Vec<&str>>();
-		if arr.len() == 2 {
-			(arr[0], arr[1])
-		} else {
-			(self.version.as_str(), "")
-		}
-	}
 	pub fn replace(&self) -> String {
 		format!(
 			"{}{}",
@@ -76,8 +68,10 @@ pub struct FabricLib {
 #[derive(Deserialize, Debug, Clone)]
 #[allow(non_snake_case)]
 pub struct FabricLoaderJSON {
-	pub version: i32,
+	// allow because there ARE plans for java installation management
+	#[allow(dead_code)]
 	pub min_java_version: i32,
+
 	pub libraries: FabricLibraries,
 	pub mainClass: FabricMainClass,
 }
@@ -87,13 +81,11 @@ pub struct FabricLibraries {
 	pub client: Vec<FabricLib>,
 	pub common: Vec<FabricLib>,
 	pub server: Vec<FabricLib>,
-	pub development: Vec<FabricLib>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct FabricMainClass {
 	pub client: String,
-	pub server: String,
 }
 
 #[derive(Deserialize, Debug, Clone)]

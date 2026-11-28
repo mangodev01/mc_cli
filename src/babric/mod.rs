@@ -27,7 +27,6 @@ pub mod schema;
 
 pub async fn down_intermediary(
 	mp: &MultiProgress,
-	loader: &FabricLoaderVersion,
 	version: &FabricVersion,
 	ver: PathBuf,
 ) {
@@ -78,7 +77,7 @@ pub async fn down(
 	version: &FabricVersion,
 	ver: PathBuf,
 ) -> FabricLoaderJSON {
-	down_intermediary(mp, loader, version, ver.clone()).await;
+	down_intermediary(mp, version, ver.clone()).await;
 
 	let loader_jar_url = format!("{}{}", Fabric::maven(), loader.jar_path(Babric::id()));
 
@@ -225,11 +224,12 @@ impl<'a> McLoader<'a> for Babric {
 		let vers = ctx.dirs.vers_dir.clone();
 		let ver_path = vers.join(format!("babric-{}", ver.version.clone()));
 
-		util::create_ver_dirs(ctx.dirs.clone(), ver_path.clone());
+		util::create_ver_dirs(ver_path.clone());
 
 		let mut vanilla = Vanilla::default();
 
 		let ctx = McCtx {
+			conf: ctx.conf,
 			mp: ctx.mp,
 			opt_version: Some(ver.version.clone()),
 			limit: ctx.limit.clone(),
@@ -253,17 +253,6 @@ impl<'a> McLoader<'a> for Babric {
 				.join("asm")
 				.join("asm-all"),
 		);
-
-		let asm = ver_path
-			.join("libs")
-			.join("org")
-			.join("ow2")
-			.join("asm")
-			.join("asm");
-		let entries = fs::read_dir(&asm)
-			.expect("Failed to read lib dir")
-			.filter_map(|e| e.ok())
-			.filter(|e| e.file_type().map(|ft| ft.is_dir()).unwrap_or(false));
 
 		self.main_class = parsed_json.mainClass.client;
 		self.ver_dir = Some(ver_path.to_path_buf());

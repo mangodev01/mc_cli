@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use clap::Parser;
 use indicatif::MultiProgress;
 
-use crate::{modrinth, util::LauncherDirs};
+use crate::{conf, modrinth, util::LauncherDirs};
 
 #[derive(Parser, Debug)]
 #[clap(name = "mc_cli", version = env!("CARGO_PKG_VERSION"))]
@@ -12,122 +12,123 @@ pub struct App {
 	pub command: Subcommand,
 }
 
+#[derive(clap::Args, Debug, Clone)]
+pub struct LaunchArgs {
+	pub version: Option<String>,
+
+	#[clap(short, long, default_value = "6G")]
+	pub mem: String,
+
+	#[clap(short, long, default_value = "Player")]
+	pub username: String,
+}
+
+#[derive(clap::Args, Debug, Clone)]
+pub struct JavaagentLaunchArgs {
+	#[command(flatten)]
+	pub launch: LaunchArgs,
+}
+
+#[derive(clap::Args, Debug, Clone)]
+pub struct LoaderLaunchArgs {
+	#[command(flatten)]
+	pub launch: LaunchArgs,
+
+	#[clap(short, long)]
+	pub loader_version: Option<String>,
+}
+
+#[derive(clap::Args, Debug, Clone)]
+pub struct AgentLoaderLaunchArgs {
+	#[command(flatten)]
+	pub launch: LoaderLaunchArgs,
+}
+
+pub(crate) trait IntoMcCtx<'a> {
+	fn into_ctx(self, conf: conf::Conf, dirs: LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a>;
+}
+
+impl<'a> IntoMcCtx<'a> for LaunchArgs {
+	fn into_ctx(self, conf: conf::Conf, dirs: LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
+		McCtx {
+			conf,
+			dirs,
+			mp,
+			opt_version: self.version,
+			opt_loader_version: None,
+			limit: self.mem,
+			version_dir: None,
+			username: self.username,
+			javaagent: false,
+		}
+	}
+}
+
+impl<'a> IntoMcCtx<'a> for JavaagentLaunchArgs {
+	fn into_ctx(self, conf: conf::Conf, dirs: LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
+		McCtx {
+			conf,
+			dirs,
+			mp,
+			opt_version: self.launch.version,
+			opt_loader_version: None,
+			limit: self.launch.mem,
+			version_dir: None,
+			username: self.launch.username,
+			javaagent: true,
+		}
+	}
+}
+
+impl<'a> IntoMcCtx<'a> for LoaderLaunchArgs {
+	fn into_ctx(self, conf: conf::Conf, dirs: LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
+		McCtx {
+			conf,
+			dirs,
+			mp,
+			opt_version: self.launch.version,
+			opt_loader_version: self.loader_version,
+			limit: self.launch.mem,
+			version_dir: None,
+			username: self.launch.username,
+			javaagent: false,
+		}
+	}
+}
+
+impl<'a> IntoMcCtx<'a> for AgentLoaderLaunchArgs {
+	fn into_ctx(self, conf: conf::Conf, dirs: LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
+		McCtx {
+			conf,
+			dirs,
+			mp,
+			opt_version: self.launch.launch.version,
+			opt_loader_version: self.launch.loader_version,
+			limit: self.launch.launch.mem,
+			version_dir: None,
+			username: self.launch.launch.username,
+			javaagent: true,
+		}
+	}
+}
+
 #[derive(clap::Subcommand, Debug)]
 pub enum Subcommand {
-	Vanilla {
-		version: Option<String>,
+	Vanilla(LaunchArgs),
+	Javaagent(JavaagentLaunchArgs),
+	Fabric(AgentLoaderLaunchArgs),
+	Labric(AgentLoaderLaunchArgs),
+	Babric(AgentLoaderLaunchArgs),
+	Ornithe(AgentLoaderLaunchArgs),
+	Quilt(AgentLoaderLaunchArgs),
+	Liteloader(LoaderLaunchArgs),
+	Rift(LoaderLaunchArgs),
+	Risugami(LoaderLaunchArgs),
 
-		#[clap(short, long, default_value = "10G")]
-		mem: String,
-
-		#[clap(short, long, default_value = "Player")]
-		username: String,
-	},
-	Javaagent {
-		version: Option<String>,
-
-		#[clap(short, long, default_value = "10G")]
-		mem: String,
-
-		#[clap(short, long, default_value = "Player")]
-		username: String,
-	},
-	Fabric {
-		version: Option<String>,
-
-		#[clap(short, long)]
-		loader_version: Option<String>,
-
-		#[clap(short, long, default_value = "10G")]
-		mem: String,
-
-		#[clap(short, long, default_value = "Player")]
-		username: String,
-	},
-	Labric {
-		version: Option<String>,
-
-		#[clap(short, long)]
-		loader_version: Option<String>,
-
-		#[clap(short, long, default_value = "10G")]
-		mem: String,
-
-		#[clap(short, long, default_value = "Player")]
-		username: String,
-	},
-	Babric {
-		#[clap(short, long)]
-		loader_version: Option<String>,
-
-		#[clap(short, long, default_value = "10G")]
-		mem: String,
-
-		#[clap(short, long, default_value = "Player")]
-		username: String,
-	},
-	Ornithe {
-		version: Option<String>,
-
-		#[clap(short, long)]
-		loader_version: Option<String>,
-
-		#[clap(short, long, default_value = "10G")]
-		mem: String,
-
-		#[clap(short, long, default_value = "Player")]
-		username: String,
-	},
-	Quilt {
-		version: Option<String>,
-
-		#[clap(short, long)]
-		loader_version: Option<String>,
-
-		#[clap(short, long, default_value = "10G")]
-		mem: String,
-
-		#[clap(short, long, default_value = "false")]
-		use_release: bool,
-
-		#[clap(short, long, default_value = "Player")]
-		username: String,
-	},
-	Liteloader {
-		version: Option<String>,
-
-		#[clap(short, long)]
-		loader_version: Option<String>,
-
-		#[clap(short, long, default_value = "10G")]
-		mem: String,
-
-		#[clap(short, long, default_value = "Player")]
-		username: String,
-	},
-	Rift {
-		version: Option<String>,
-
-		#[clap(short, long)]
-		loader_version: Option<String>,
-
-		#[clap(short, long, default_value = "10G")]
-		mem: String,
-
-		#[clap(short, long, default_value = "Player")]
-		username: String,
-	},
-	Risugami {
-		version: Option<String>,
-
-		#[clap(short, long, default_value = "10G")]
-		mem: String,
-
-		#[clap(short, long, default_value = "Player")]
-		username: String,
-	},
 	#[command(about = "Install a modpack from an .mrpack")]
-	Install { mrpack: PathBuf },
+	Install {
+		mrpack: PathBuf,
+	},
 	#[command(about = "Modrinth integration")]
 	#[clap(aliases = &["mr", "m"])]
 	Modrinth {
@@ -177,6 +178,7 @@ pub enum OpenTarget {
 
 #[derive(Debug, Clone)]
 pub struct McCtx<'a> {
+	pub conf: conf::Conf,
 	pub dirs: LauncherDirs,
 	pub mp: &'a MultiProgress,
 	pub opt_version: Option<String>,
@@ -189,7 +191,7 @@ pub struct McCtx<'a> {
 
 #[derive(Debug, Clone)]
 pub struct McLaunchCtx {
-	pub dirs: LauncherDirs,
+	pub conf: conf::Conf,
 	pub limit: String,
 	pub username: String,
 	pub javaagent: bool,
@@ -199,26 +201,9 @@ pub struct McLaunchCtx {
 }
 
 impl<'a> McCtx<'a> {
-	pub fn into_launch_pro(
-		self,
-		extra_game_args: Vec<String>,
-		extra_classpath: Vec<PathBuf>,
-		launchwrapper: bool,
-	) -> McLaunchCtx {
-		McLaunchCtx {
-			dirs: self.dirs,
-			limit: self.limit,
-			username: self.username,
-			javaagent: self.javaagent,
-			extra_game_args,
-			extra_classpath,
-			launchwrapper,
-		}
-	}
-
 	pub fn into_launch(self, extra_game_args: Vec<String>, launchwrapper: bool) -> McLaunchCtx {
 		McLaunchCtx {
-			dirs: self.dirs,
+			conf: self.conf,
 			limit: self.limit,
 			username: self.username,
 			javaagent: self.javaagent,

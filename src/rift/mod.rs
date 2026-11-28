@@ -33,12 +33,12 @@ impl Rift {
 		let coord = dep.coord();
 		let path = version::maven_to_path(coord.clone());
 
-		if dep.groupId == "net.minecraft" && dep.artifactId == "launchwrapper" {
+		if dep.group_id == "net.minecraft" && dep.artifact_id == "launchwrapper" {
 			download_mcphackers_launchwrapper(mp, libs_dir).await;
 			return;
 		}
 
-		let url = if dep.groupId == "org.dimdev" {
+		let url = if dep.group_id == "org.dimdev" {
 			format!("{}/{}", RIFT_MAVEN2, path)
 		} else {
 			format!("{}/{}", MAVEN_CENTRAL, path)
@@ -118,7 +118,7 @@ impl<'a> McLoader<'a> for Rift {
 		let lib_path = ver_path.join("libs");
 		let jar_path = ver_path.join("rift.jar");
 
-		util::create_ver_dirs(ctx.dirs.clone(), ver_path.clone());
+		util::create_ver_dirs(ver_path.clone());
 
 		for dep in pom.dependencies.dependency {
 			Self::download_dep(ctx.mp, &dep, &lib_path).await;
@@ -146,6 +146,7 @@ impl<'a> McLoader<'a> for Rift {
 
 		// TODO: 1.13.1 and 1.13.2
 		let v_ctx = McCtx {
+			conf: ctx.conf,
 			dirs: ctx.dirs,
 			mp: ctx.mp,
 			opt_version: Some("1.13".to_string()),

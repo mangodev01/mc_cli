@@ -14,6 +14,7 @@ pub fn get_version_url(slug: String, version: &String) -> String {
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
+#[allow(unused)]
 pub struct GottenProject {
 	/// slug of project
 	pub slug: Option<String>,
@@ -118,6 +119,7 @@ pub struct GottenProject {
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
 #[serde(untagged)]
+#[allow(unused)]
 pub enum ImageRepr {
 	Short(String),
 	Full {
@@ -132,6 +134,7 @@ pub enum ImageRepr {
 	},
 }
 
+#[allow(unused)]
 impl ImageRepr {
 	pub fn get_url(&self) -> String {
 		match self {
@@ -400,17 +403,6 @@ impl ModrinthSearchRequest {
 	}
 }
 
-#[derive(Serialize, Debug, Clone)]
-pub struct ModrinthGetRequest {
-	pub slug: String,
-}
-
-impl ModrinthGetRequest {
-	pub fn queries(&self) -> Vec<(&str, &str)> {
-		vec![("slug", &self.slug)]
-	}
-}
-
 #[derive(Serialize, Debug, Clone, clap::ValueEnum, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ModrinthSearchIndex {
@@ -429,8 +421,6 @@ pub enum ModrinthSearchIndex {
 #[derive(Deserialize, Debug, Clone)]
 pub struct ModrinthSearchResponse {
 	pub hits: Vec<Project>,
-	pub offset: i32,
-	pub limit: u32,
 	pub total_hits: u32,
 }
 
