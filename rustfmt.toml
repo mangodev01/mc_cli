@@ -1,0 +1,7 @@
+tab_spaces = 4
+hard_tabs = true
+array_width = 80
+reorder_imports = true
+newline_style = "Unix"
+spaces_around_ranges = false
+indent_style = "Block"

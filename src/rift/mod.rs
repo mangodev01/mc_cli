@@ -2,7 +2,14 @@ use std::{fs, path::Path};
 
 use indicatif::MultiProgress;
 
-use crate::{app::{McCtx, McLaunchCtx, McLoader}, maven::{MavenMetadataRoot, MavenPomDependency, MavenPomProject}, rift::schema::Rift, util::{self, download_mcphackers_launchwrapper}, vanilla::schema::{Vanilla, VanillaVersionJson}, version};
+use crate::{
+	app::{McCtx, McLaunchCtx, McLoader},
+	maven::{MavenMetadataRoot, MavenPomDependency, MavenPomProject},
+	rift::schema::Rift,
+	util::{self, download_mcphackers_launchwrapper},
+	vanilla::schema::{Vanilla, VanillaVersionJson},
+	version,
+};
 
 pub mod schema;
 
@@ -10,15 +17,15 @@ const MAVEN_CENTRAL: &str = "https://repo1.maven.org/maven2";
 const RIFT_MAVEN2: &str = "https://web.archive.org/web/20210617061739/https://dimdev.org/maven";
 
 pub fn get_ver(versions: Vec<String>, version: String) -> String {
-    let mut found = String::new();
+	let mut found = String::new();
 
-    versions.iter().any(|ver| {
-        found = ver.clone();
+	versions.iter().any(|ver| {
+		found = ver.clone();
 
-        ver == &version
-    });
+		ver == &version
+	});
 
-    found
+	found
 }
 
 impl Rift {
@@ -29,7 +36,7 @@ impl Rift {
 		if dep.groupId == "net.minecraft" && dep.artifactId == "launchwrapper" {
 			download_mcphackers_launchwrapper(mp, libs_dir).await;
 			return;
-		} 
+		}
 
 		let url = if dep.groupId == "org.dimdev" {
 			format!("{}/{}", RIFT_MAVEN2, path)
@@ -37,33 +44,30 @@ impl Rift {
 			format!("{}/{}", MAVEN_CENTRAL, path)
 		};
 
-		let out = &libs_dir.join(
-			path.replace("/", std::path::MAIN_SEPARATOR_STR),
-		);
+		let out = &libs_dir.join(path.replace("/", std::path::MAIN_SEPARATOR_STR));
 
 		println!("{:?}", out);
 
 		let _ = std::fs::create_dir_all(out.parent().unwrap());
-		
-		let _ = util::download_async(
-			mp,
-			&url,
-			out,
-			format!("downloaded {}", coord),
-		).await.unwrap_or_else(|e| {
-			eprintln!("error while downloading dependency {}: {}", coord, e);
-			std::process::exit(-1);
-		});
+
+		let _ = util::download_async(mp, &url, out, format!("downloaded {}", coord))
+			.await
+			.unwrap_or_else(|e| {
+				eprintln!("error while downloading dependency {}: {}", coord, e);
+				std::process::exit(-1);
+			});
 	}
 }
 
 impl<'a> McLoader<'a> for Rift {
-    async fn install(&mut self, ctx: McCtx<'a>) {
+	async fn install(&mut self, ctx: McCtx<'a>) {
 		let meta_txt = util::download_text_no_save_async(
 			ctx.mp,
 			&Self::loader_versions(),
-			"acquired maven-metadata.xml".to_string()
-		).await.expect("failed to download rift maven-metadata.xml");
+			"acquired maven-metadata.xml".to_string(),
+		)
+		.await
+		.expect("failed to download rift maven-metadata.xml");
 
 		let meta: MavenMetadataRoot = match serde_xml_rs::from_str(&meta_txt) {
 			Ok(meta) => meta,
@@ -73,10 +77,14 @@ impl<'a> McLoader<'a> for Rift {
 			}
 		};
 
-		let versions = meta.versioning.versions.expect("rift maven-metadata.xml has no versions").version;
+		let versions = meta
+			.versioning
+			.versions
+			.expect("rift maven-metadata.xml has no versions")
+			.version;
 
-		let ver = if ctx.opt_version.is_some() {
-			get_ver(versions.clone(), ctx.opt_version.unwrap())
+		let ver = if let Some(version) = ctx.opt_version {
+			get_ver(versions.clone(), version)
 		} else {
 			versions.last().unwrap().clone()
 		};
@@ -90,11 +98,10 @@ impl<'a> McLoader<'a> for Rift {
 		let pom_url = format!("{}/rift-{}.pom", base_url, ver);
 		let jar_url = format!("{}/rift-{}.jar", base_url, ver);
 
-		let pom_txt = util::download_text_no_save_async(
-			ctx.mp,
-			&pom_url,
-			"acquired pom".to_string()
-		).await.expect("failed to download rift pom");
+		let pom_txt =
+			util::download_text_no_save_async(ctx.mp, &pom_url, "acquired pom".to_string())
+				.await
+				.expect("failed to download rift pom");
 
 		println!("{:#?}", pom_txt);
 
@@ -105,7 +112,6 @@ impl<'a> McLoader<'a> for Rift {
 				std::process::exit(-1);
 			}
 		};
-
 
 		let vers = ctx.dirs.vers_dir.clone();
 		let ver_path = vers.join(format!("rift-{}", ver));
@@ -122,8 +128,10 @@ impl<'a> McLoader<'a> for Rift {
 			ctx.mp,
 			&jar_url,
 			&jar_path,
-			"downloaded rift.jar".to_string()
-		).await {
+			"downloaded rift.jar".to_string(),
+		)
+		.await
+		{
 			Ok(_) => {}
 			Err(e) => {
 				eprintln!("failed to download rift.jar: {}", e);
@@ -145,41 +153,54 @@ impl<'a> McLoader<'a> for Rift {
 			limit: ctx.limit,
 			version_dir: Some(&ver_path),
 			username: ctx.username,
-			javaagent: false 
+			javaagent: false,
 		};
 
 		vanilla.install(v_ctx).await;
-    }
+	}
 
 	fn launch(&self, ctx: McLaunchCtx) {
 		let Some(ver_dir) = &self.ver_dir else {
-			eprintln!("launch called before install, version directory is not present; terminating..");
+			eprintln!(
+				"launch called before install, version directory is not present; terminating.."
+			);
 			std::process::exit(-1);
 		};
 
-        let mut ctx = ctx.clone();
+		let mut ctx = ctx.clone();
 
-        ctx.extra_classpath.push(ver_dir.join("rift.jar"));
+		ctx.extra_classpath.push(ver_dir.join("rift.jar"));
 
-		let text = fs::read_to_string(ver_dir.join("version.json")).expect("Failed to read version.json");
-		let json: VanillaVersionJson = serde_json::from_str(&text).expect("Failed to parse version json");
+		let text =
+			fs::read_to_string(ver_dir.join("version.json")).expect("Failed to read version.json");
+		let json: VanillaVersionJson =
+			serde_json::from_str(&text).expect("Failed to parse version json");
 
-		Vanilla { json: Some(json), ver_dir: Some(ver_dir.clone()), main_class: self.main_class.clone(), retain_asm_all: true }.launch(ctx);
+		Vanilla {
+			json: Some(json),
+			ver_dir: Some(ver_dir.clone()),
+			main_class: self.main_class.clone(),
+			retain_asm_all: true,
+		}
+		.launch(ctx);
 	}
 
-    fn game_versions() -> String {
+	fn game_versions() -> String {
 		"".to_string()
-    }
+	}
 
 	fn maven() -> String {
 		"https://jitpack.io".to_string()
 	}
 
 	fn loader_versions() -> String {
-		format!("{}/com/github/Chocohead/Rift/maven-metadata.xml", Rift::maven())
+		format!(
+			"{}/com/github/Chocohead/Rift/maven-metadata.xml",
+			Rift::maven()
+		)
 	}
 
-    fn id() -> String {
+	fn id() -> String {
 		"rift".to_string()
-    }
+	}
 }

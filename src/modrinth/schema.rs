@@ -7,7 +7,10 @@ pub const SEARCH_ENDPOINT: &str = "https://api.modrinth.com/v2/search";
 pub const GET_ENDPOINT: &str = "https://api.modrinth.com/v2/project/";
 
 pub fn get_version_url(slug: String, version: &String) -> String {
-	format!("https://api.modrinth.com/v2/project/{}/version/{}", slug, version)
+	format!(
+		"https://api.modrinth.com/v2/project/{}/version/{}",
+		slug, version
+	)
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -30,7 +33,7 @@ pub struct GottenProject {
 
 	/// whether or not it needs to be installed on client-side (deprecated)
 	pub client_side: Option<String>,
-	
+
 	/// whether or not it needs to be installed on server-side (deprecated)
 	pub server_side: Option<String>,
 
@@ -117,7 +120,7 @@ pub struct GottenProject {
 #[serde(untagged)]
 pub enum ImageRepr {
 	Short(String),
-	Full { 
+	Full {
 		url: String,
 		raw_url: String,
 		featured: bool,
@@ -125,15 +128,24 @@ pub enum ImageRepr {
 		description: Option<String>,
 		created: String,
 		modified: Option<String>,
-		ordering: Option<i32>
-	}
+		ordering: Option<i32>,
+	},
 }
 
 impl ImageRepr {
 	pub fn get_url(&self) -> String {
 		match self {
 			ImageRepr::Short(url) => url.clone(),
-			ImageRepr::Full { url, raw_url, featured, title, description, created, modified, ordering } => url.clone(),
+			ImageRepr::Full {
+				url,
+				raw_url,
+				featured,
+				title,
+				description,
+				created,
+				modified,
+				ordering,
+			} => url.clone(),
 		}
 	}
 }
@@ -142,7 +154,7 @@ impl ImageRepr {
 pub struct DonationUrl {
 	pub id: String,
 	pub platform: String,
-	pub url: String
+	pub url: String,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -164,7 +176,7 @@ pub struct Project {
 
 	/// whether or not it needs to be installed on client-side
 	pub client_side: String,
-	
+
 	/// whether or not it needs to be installed on server-side
 	pub server_side: String,
 
@@ -232,7 +244,7 @@ pub struct ModeratorMessage {
 	pub message: String,
 
 	/// body of moderator message that the moderator has left for the project
-	pub body: Option<String>
+	pub body: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -246,17 +258,25 @@ pub struct License {
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub enum LicenseRepr {
-    Id(String),
-    Full { id: String, name: String, url: Option<String> },
+	Id(String),
+	Full {
+		id: String,
+		name: String,
+		url: Option<String>,
+	},
 }
 
 impl From<LicenseRepr> for License {
-    fn from(repr: LicenseRepr) -> Self {
+	fn from(repr: LicenseRepr) -> Self {
 		match repr {
-			LicenseRepr::Id(id) => Self { id, name: "".to_string(), url: None },
+			LicenseRepr::Id(id) => Self {
+				id,
+				name: "".to_string(),
+				url: None,
+			},
 			LicenseRepr::Full { id, name, url } => Self { id, name, url },
 		}
-    }
+	}
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -360,31 +380,34 @@ pub struct ModrinthSearchRequest {
 
 impl ModrinthSearchRequest {
 	pub fn queries(&self) -> Vec<(&str, Cow<'_, str>)> {
-		let index_json = self.index.to_possible_value().unwrap().get_name().to_string();
+		let index_json = self
+			.index
+			.to_possible_value()
+			.unwrap()
+			.get_name()
+			.to_string();
 		let facets_json = serde_json::to_string(&self.facets).unwrap();
 		let offset = self.offset.to_string();
 		let limit = self.limit.to_string();
 
-		return vec![
+		vec![
 			("query", Cow::Borrowed(&self.query)),
 			("facets", Cow::Owned(facets_json)),
 			("index", Cow::Owned(index_json)),
 			("offset", Cow::Owned(offset)),
-			("limit", Cow::Owned(limit))
-		];
+			("limit", Cow::Owned(limit)),
+		]
 	}
 }
 
 #[derive(Serialize, Debug, Clone)]
 pub struct ModrinthGetRequest {
-	pub slug: String
+	pub slug: String,
 }
 
 impl ModrinthGetRequest {
 	pub fn queries(&self) -> Vec<(&str, &str)> {
-		return vec![
-			("slug", &self.slug)
-		];
+		vec![("slug", &self.slug)]
 	}
 }
 
@@ -400,7 +423,7 @@ pub enum ModrinthSearchIndex {
 
 	Newest,
 
-	Updated
+	Updated,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -434,5 +457,3 @@ pub enum ModrinthProjectType {
 	Modpack,
 	// no plugins or servers - we can't install those on the client (duh)
 }
-
-

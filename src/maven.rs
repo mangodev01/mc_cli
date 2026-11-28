@@ -75,39 +75,39 @@ use serde::Deserialize;
 #[derive(Deserialize, Debug, Clone)]
 #[allow(non_snake_case)]
 pub struct MavenMetadataVersioning {
-    pub snapshot: Option<MavenMetadataSnapshot>,
-    pub versions: Option<MavenMetadataVersions>,
-    pub lastUpdated: Option<String>,
+	pub snapshot: Option<MavenMetadataSnapshot>,
+	pub versions: Option<MavenMetadataVersions>,
+	pub lastUpdated: Option<String>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
 #[allow(non_snake_case)]
 pub struct MavenMetadataVersions {
-    pub version: Vec<String>,
+	pub version: Vec<String>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
 #[allow(non_snake_case)]
 pub struct MavenMetadataSnapshot {
-    pub timestamp: String,
-    pub buildNumber: i32,
+	pub timestamp: String,
+	pub buildNumber: i32,
 }
 
 #[derive(Deserialize, Debug, Clone)]
 #[allow(non_snake_case)]
 pub struct MavenMetadataRoot {
-    pub groupId: String,
-    pub artifactId: String,
-    pub version: Option<String>,
-    pub versioning: MavenMetadataVersioning,
+	pub groupId: String,
+	pub artifactId: String,
+	pub version: Option<String>,
+	pub versioning: MavenMetadataVersioning,
 }
 
 #[derive(Deserialize, Debug, Clone)]
 #[allow(non_snake_case)]
 pub struct MavenPomDependency {
-    pub groupId: String,
-    pub artifactId: String,
-    pub version: String,
+	pub groupId: String,
+	pub artifactId: String,
+	pub version: String,
 }
 
 impl MavenPomDependency {
@@ -119,19 +119,19 @@ impl MavenPomDependency {
 #[derive(Deserialize, Debug, Clone)]
 #[allow(non_snake_case)]
 pub struct MavenPomDependencies {
-    pub dependency: Vec<MavenPomDependency>,
+	pub dependency: Vec<MavenPomDependency>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
 #[allow(non_snake_case)]
 pub struct MavenPomProject {
-    pub modelVersion: String,
-    pub groupId: String,
-    pub artifactId: String,
-    pub version: String,
-    pub name: String,
-    pub description: String,
-    pub url: String,
-    pub inceptionYear: String,
-    pub dependencies: MavenPomDependencies,
+	pub modelVersion: String,
+	pub groupId: String,
+	pub artifactId: String,
+	pub version: String,
+	pub name: String,
+	pub description: String,
+	pub url: String,
+	pub inceptionYear: String,
+	pub dependencies: MavenPomDependencies,
 }

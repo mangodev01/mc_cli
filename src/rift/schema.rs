@@ -6,7 +6,10 @@ pub struct Rift {
 }
 
 impl Default for Rift {
-    fn default() -> Self {
-        Self { ver_dir: None, main_class: "".to_string() }
-    }
+	fn default() -> Self {
+		Self {
+			ver_dir: None,
+			main_class: "".to_string(),
+		}
+	}
 }

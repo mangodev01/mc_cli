@@ -1,11 +1,19 @@
-use std::{fs::File, io::{Cursor, Read, Write}, path::Path};
+use std::{
+	fs::File,
+	io::{Cursor, Read, Write},
+	path::Path,
+};
 
 use compress_tools::Ownership;
 use zip::write::SimpleFileOptions;
 
 use crate::risugami::schema::Risugami;
 use crate::version::McArchiveMod;
-use crate::{app::{McCtx, McLaunchCtx, McLoader}, util, vanilla::schema::{Vanilla, VanillaVersionJson}};
+use crate::{
+	app::{McCtx, McLaunchCtx, McLoader},
+	util,
+	vanilla::schema::{Vanilla, VanillaVersionJson},
+};
 
 pub mod schema;
 
@@ -25,7 +33,12 @@ fn zip_dir(src_dir: &Path, dst_file: &Path) -> std::io::Result<()> {
 		for entry in std::fs::read_dir(&dir)? {
 			let entry = entry?;
 			let path = entry.path();
-			let name = path.strip_prefix(src_dir).unwrap().to_str().unwrap().replace('\\', "/");
+			let name = path
+				.strip_prefix(src_dir)
+				.unwrap()
+				.to_str()
+				.unwrap()
+				.replace('\\', "/");
 
 			if path.is_file() {
 				zip.start_file(name, options)?;
@@ -46,8 +59,15 @@ fn zip_dir(src_dir: &Path, dst_file: &Path) -> std::io::Result<()> {
 
 impl<'a> McLoader<'a> for Risugami {
 	async fn install(&mut self, ctx: McCtx<'a>) {
-		let versions_json_text = util::download_text_no_save_async(ctx.mp, RISUGAMI_VERSIONS, "Downloaded risugami versions json".to_owned()).await.expect("Failed to download risugami versions json");
-		let versions_json: McArchiveMod = serde_json::from_str(&versions_json_text).expect("Failed to parse risugami versions");
+		let versions_json_text = util::download_text_no_save_async(
+			ctx.mp,
+			RISUGAMI_VERSIONS,
+			"Downloaded risugami versions json".to_owned(),
+		)
+		.await
+		.expect("Failed to download risugami versions json");
+		let versions_json: McArchiveMod =
+			serde_json::from_str(&versions_json_text).expect("Failed to parse risugami versions");
 		let versions = versions_json.mod_versions;
 
 		let version = match ctx.opt_version {
@@ -58,16 +78,29 @@ impl<'a> McLoader<'a> for Risugami {
 		let version = match version {
 			Some(v) => v,
 			None => {
-				eprintln!("unable to find risugami version {}", ctx.opt_version.unwrap());
+				eprintln!(
+					"unable to find risugami version {}",
+					ctx.opt_version.unwrap()
+				);
 				std::process::exit(-1);
 			}
 		};
 
 		let files = &version.files;
 		let modloader_archive_url = files[0].archive_url.clone().unwrap_or_else(|| {
-			format!("http://b2.mcarchive.net/file/mcarchive/{}/{}", files[0].sha256, urlencoding::encode(&files[0].name))
+			format!(
+				"http://b2.mcarchive.net/file/mcarchive/{}/{}",
+				files[0].sha256,
+				urlencoding::encode(&files[0].name)
+			)
 		});
-		let modloader_archive = util::download_no_save_async(ctx.mp, &modloader_archive_url, "Downloaded risugami.zip".to_owned()).await.expect("Failed to download risugami.zip");
+		let modloader_archive = util::download_no_save_async(
+			ctx.mp,
+			&modloader_archive_url,
+			"Downloaded risugami.zip".to_owned(),
+		)
+		.await
+		.expect("Failed to download risugami.zip");
 
 		let temp = std::env::temp_dir();
 		let modloader_archive_extract_path = temp.join("modloader");
@@ -76,15 +109,31 @@ impl<'a> McLoader<'a> for Risugami {
 		let _ = std::fs::create_dir_all(&modloader_archive_extract_path);
 
 		let mut cursor = Cursor::new(modloader_archive);
-		if let Err(e) = compress_tools::uncompress_archive(&mut cursor, &modloader_archive_extract_path, Ownership::Ignore) {
-			eprintln!("error while uncompressing risugami's modloader archive: {}", e);
+		if let Err(e) = compress_tools::uncompress_archive(
+			&mut cursor,
+			&modloader_archive_extract_path,
+			Ownership::Ignore,
+		) {
+			eprintln!(
+				"error while uncompressing risugami's modloader archive: {}",
+				e
+			);
 			return;
 		}
 
 		let risugami_dir = ctx.dirs.vers_dir.join(format!("risugami-{}", version.name));
 
 		let mut vanilla = Vanilla::default();
-		let ctx = McCtx { mp: ctx.mp, opt_version: Some(version.name.clone()), limit: ctx.limit.clone(), version_dir: Some(&risugami_dir), username: ctx.username.clone(), javaagent: ctx.javaagent, dirs: ctx.dirs, opt_loader_version: None };
+		let ctx = McCtx {
+			mp: ctx.mp,
+			opt_version: Some(version.name.clone()),
+			limit: ctx.limit.clone(),
+			version_dir: Some(&risugami_dir),
+			username: ctx.username.clone(),
+			javaagent: ctx.javaagent,
+			dirs: ctx.dirs,
+			opt_loader_version: None,
+		};
 
 		vanilla.install(ctx.clone()).await;
 
@@ -104,12 +153,16 @@ impl<'a> McLoader<'a> for Risugami {
 			let _ = std::fs::remove_dir_all(&unjar_path);
 			let _ = std::fs::create_dir_all(&unjar_path);
 
-			match compress_tools::uncompress_archive(Cursor::new(jar), &unjar_path, Ownership::Ignore) {
-				Ok(_) => {},
+			match compress_tools::uncompress_archive(
+				Cursor::new(jar),
+				&unjar_path,
+				Ownership::Ignore,
+			) {
+				Ok(_) => {}
 				Err(e) => {
 					eprintln!("unable to uncompress vanilla client.jar: {e}");
 					return;
-				},
+				}
 			};
 
 			let read_dir_res = std::fs::read_dir(&modloader_archive_extract_path);
@@ -141,14 +194,24 @@ impl<'a> McLoader<'a> for Risugami {
 
 	fn launch(&self, ctx: McLaunchCtx) {
 		let Some(ver_dir) = &self.ver_dir else {
-			eprintln!("launch called before install, version directory is not present; terminating..");
+			eprintln!(
+				"launch called before install, version directory is not present; terminating.."
+			);
 			std::process::exit(-1);
 		};
 
-		let text = std::fs::read_to_string(ver_dir.join("version.json")).expect("Failed to read version.json");
-		let json: VanillaVersionJson = serde_json::from_str(&text).expect("Failed to parse version json");
+		let text = std::fs::read_to_string(ver_dir.join("version.json"))
+			.expect("Failed to read version.json");
+		let json: VanillaVersionJson =
+			serde_json::from_str(&text).expect("Failed to parse version json");
 
-		Vanilla { json: Some(json), ver_dir: Some(ver_dir.clone()), main_class: String::new(), retain_asm_all: false }.launch(ctx);
+		Vanilla {
+			json: Some(json),
+			ver_dir: Some(ver_dir.clone()),
+			main_class: String::new(),
+			retain_asm_all: false,
+		}
+		.launch(ctx);
 	}
 
 	fn game_versions() -> String {
