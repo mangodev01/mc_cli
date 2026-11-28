@@ -1,5 +1,4 @@
 use color_print::cprintln;
-use indicatif::MultiProgress;
 use std::str::FromStr;
 
 use crate::util::LauncherDirs;
@@ -127,34 +126,6 @@ impl Loader {
 			Loader::Canvas => "canvas".to_string(),
 		}
 	}
-
-	pub fn is_shader(&self) -> bool {
-		self.is_shader_basic() && !self.is_mod_basic()
-	}
-
-	pub fn is_mod(&self) -> bool {
-		self.is_mod_basic() && !self.is_shader_basic()
-	}
-
-	pub fn is_shader_basic(&self) -> bool {
-		matches!(
-			self,
-			Self::Vanilla | Self::Iris | Self::Optifine | Self::Canvas
-		)
-	}
-
-	pub fn is_mod_basic(&self) -> bool {
-		matches!(
-			self,
-			Self::Babric
-				| Self::Fabric
-				| Self::Labric
-				| Self::Liteloader
-				| Self::Ornithe
-				| Self::Quilt
-				| Self::Rift | Self::Risugami
-		)
-	}
 }
 
 #[derive(Debug, Clone)]
@@ -215,8 +186,7 @@ impl VersionSpec {
 impl ModrinthCmd {
 	pub async fn handle(
 		&self,
-		dirs: LauncherDirs,
-		mp: &MultiProgress,
+		dirs: LauncherDirs
 	) -> Result<(), Box<dyn std::error::Error>> {
 		let client = reqwest::Client::new();
 
@@ -240,9 +210,6 @@ impl ModrinthCmd {
 					offset: 0,
 					limit: 100,
 				};
-
-				let body = serde_json::to_string(&req)
-					.map_err(|x| format!("failed to serialize search request body: {}", x));
 
 				let http_req = client
 					.get(schema::SEARCH_ENDPOINT)

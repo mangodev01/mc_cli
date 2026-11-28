@@ -1,15 +1,16 @@
 use std::{
 	error::Error,
 	fs::{self, File},
-	io::{Read, Write},
+	io::Write as _,
 	path::{Path, PathBuf},
 };
 
 use futures_util::StreamExt as _;
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
-use reqwest::blocking::Client;
+use sha1::Digest as _;
+use tokio::io::AsyncReadExt as _;
 
-use crate::modrinth::schema::ModrinthProjectType;
+use crate::{app::OpenTarget, modrinth::schema::ModrinthProjectType};
 
 #[macro_export]
 macro_rules! dbg_dev {
@@ -29,7 +30,7 @@ macro_rules! dbg_dev {
 
 #[derive(Debug, Clone)]
 pub struct LauncherDirs {
-	pub root_dir: PathBuf,
+	pub config_dir: PathBuf,
 	pub game_dir: PathBuf,
 	pub assets_dir: PathBuf,
 	pub vers_dir: PathBuf,
@@ -43,9 +44,10 @@ impl LauncherDirs {
 		let _ = std::fs::create_dir_all(dirs.cache_dir());
 
 		let temp_dir = dirs.cache_dir().to_path_buf();
+		let config_dir = dirs.config_local_dir().to_path_buf();
 
 		Self {
-			root_dir: launcher_dir.to_path_buf(),
+			config_dir,
 			game_dir: launcher_dir.join("game"),
 			assets_dir: launcher_dir.join("assets"),
 			vers_dir: launcher_dir.join("vers"),
@@ -98,16 +100,16 @@ impl LauncherDirs {
 		self.get_or_create(self.game_dir.clone())
 	}
 
-	pub fn assets_dir(&self) -> PathBuf {
-		self.get_or_create(self.assets_dir.clone())
-	}
-
 	pub fn objects_dir(&self) -> PathBuf {
 		self.get_or_create(self.assets_dir.join("objects"))
 	}
 
 	pub fn indexes_dir(&self) -> PathBuf {
 		self.get_or_create(self.assets_dir.join("indexes"))
+	}
+
+	pub fn launcher_config(&self) -> PathBuf {
+		self.get_or_create(self.config_dir.clone()).join("conf.toml")
 	}
 
 	pub fn dir_for_modrinth(&self, kind: &ModrinthProjectType) -> Option<PathBuf> {
@@ -122,46 +124,21 @@ impl LauncherDirs {
 			ModrinthProjectType::Modpack => Some(self.temp_dir.clone()),
 		}
 	}
-}
 
-pub fn download_text(
-	mp: &MultiProgress,
-	url: &str,
-	out: &Path,
-	msg: String,
-) -> Result<String, Box<dyn Error>> {
-	let client = Client::new();
-	let mut resp = client.get(url).send()?;
-
-	let total = resp.content_length().unwrap_or(0);
-	let pb = mp.add(ProgressBar::new(total));
-	pb.set_style(
-		ProgressStyle::default_bar()
-			.template(
-				"{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {bytes}/{total_bytes} ({eta}) {msg}",
-			)
-			.unwrap()
-			.progress_chars("#>-"),
-	);
-
-	let mut f = File::create(out)?;
-	let mut buf = [0u8; 8192]; // use a stack array buffer
-	let mut downloaded = Vec::new(); // store downloaded data here
-
-	loop {
-		let bytes = resp.read(&mut buf)?;
-		if bytes == 0 {
-			break;
+	pub fn dir_for_target(&self, target: OpenTarget) -> PathBuf {
+		match target {
+			OpenTarget::Game => self.game_dir(),
+			OpenTarget::Shader => self.shaders_dir(),
+			OpenTarget::Mods => self.mods_dir(),
+			OpenTarget::ResourcePacks => self.resourcepacks_dir(),
+			OpenTarget::Saves => self.saves_dir(),
+			OpenTarget::Logs => self.logs_dir(),
+			OpenTarget::Downloads => self.downloads_dir(),
+			OpenTarget::Data => self.data_dir(),
+			OpenTarget::Config => self.config_dir(),
+			OpenTarget::McOptions => self.options_txt(),
 		}
-
-		f.write_all(&buf[..bytes])?;
-		downloaded.extend_from_slice(&buf[..bytes]);
-
-		pb.inc(bytes as u64);
 	}
-	pb.finish_with_message(msg);
-
-	Ok(String::from_utf8(downloaded)?) // now return the full text
 }
 
 pub async fn download_text_async(
@@ -199,43 +176,6 @@ pub async fn download_text_async(
 	Ok(String::from_utf8(data)?) // now return the full text
 }
 
-pub fn download_text_no_save(
-	mp: &MultiProgress,
-	url: &str,
-	msg: String,
-) -> Result<String, Box<dyn Error>> {
-	let client = Client::new();
-	let mut resp = client.get(url).send()?;
-
-	let total = resp.content_length().unwrap_or(0);
-	let pb = mp.add(ProgressBar::new(total));
-	pb.set_style(
-		ProgressStyle::default_bar()
-			.template(
-				"{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {bytes}/{total_bytes} ({eta}) {msg}",
-			)
-			.unwrap()
-			.progress_chars("#>-"),
-	);
-
-	let mut buf = [0u8; 8192]; // use a stack array buffer
-	let mut downloaded = Vec::new(); // store downloaded data here
-
-	loop {
-		let bytes = resp.read(&mut buf)?;
-		if bytes == 0 {
-			break;
-		}
-
-		downloaded.extend_from_slice(&buf[..bytes]);
-
-		pb.inc(bytes as u64);
-	}
-	pb.finish_with_message(msg);
-
-	Ok(String::from_utf8(downloaded)?) // now return the full text
-}
-
 pub async fn download_text_no_save_async(
 	mp: &MultiProgress,
 	url: &str,
@@ -266,46 +206,6 @@ pub async fn download_text_no_save_async(
 	pb.finish_with_message(msg);
 
 	Ok(String::from_utf8(data)?) // now return the full text
-}
-
-pub fn download(
-	mp: &MultiProgress,
-	url: &str,
-	out: &Path,
-	msg: String,
-) -> Result<Vec<u8>, Box<dyn Error>> {
-	let client = Client::new();
-	let mut resp = client.get(url).send()?;
-
-	let total = resp.content_length().unwrap_or(0);
-	let pb = mp.add(ProgressBar::new(total));
-	pb.set_style(
-		ProgressStyle::default_bar()
-			.template(
-				"{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {bytes}/{total_bytes} ({eta}) {msg}",
-			)
-			.unwrap()
-			.progress_chars("#>-"),
-	);
-
-	let mut f = File::create(out)?;
-	let mut buf = [0u8; 8192];
-	let mut downloaded = Vec::new();
-
-	loop {
-		let bytes = resp.read(&mut buf)?;
-		if bytes == 0 {
-			break;
-		}
-
-		f.write_all(&buf[..bytes])?;
-		downloaded.extend_from_slice(&buf[..bytes]);
-
-		pb.inc(bytes as u64);
-	}
-	pb.finish_with_message(msg);
-
-	Ok(downloaded)
 }
 
 pub async fn download_async(
@@ -341,43 +241,6 @@ pub async fn download_async(
 	pb.finish_with_message(msg);
 
 	Ok(data)
-}
-
-pub fn download_no_save(
-	mp: &MultiProgress,
-	url: &str,
-	msg: String,
-) -> Result<Vec<u8>, Box<dyn Error>> {
-	let client = Client::new();
-	let mut resp = client.get(url).send()?;
-
-	let total = resp.content_length().unwrap_or(0);
-	let pb = mp.add(ProgressBar::new(total));
-	pb.set_style(
-		ProgressStyle::default_bar()
-			.template(
-				"{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {bytes}/{total_bytes} ({eta}) {msg}",
-			)
-			.unwrap()
-			.progress_chars("#>-"),
-	);
-
-	let mut buf = [0u8; 8192];
-	let mut downloaded = Vec::new();
-
-	loop {
-		let bytes = resp.read(&mut buf)?;
-		if bytes == 0 {
-			break;
-		}
-
-		downloaded.extend_from_slice(&buf[..bytes]);
-
-		pb.inc(bytes as u64);
-	}
-	pb.finish_with_message(msg);
-
-	Ok(downloaded)
 }
 
 pub async fn download_no_save_async(
@@ -494,6 +357,26 @@ pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Pa
 	}
 }
 
+
+pub async fn verify_sha1(path: &std::path::Path, expected: &str) -> bool {
+    let Ok(mut file) = tokio::fs::File::open(path).await else {
+		return false;
+	};
+    let mut hasher = sha1::Sha1::new();
+    let mut buf = vec![0u8; 64 * 1024];
+
+    loop {
+        let Ok(n) = file.read(&mut buf).await else {
+			return false;
+		};
+
+        if n == 0 { break; }
+        hasher.update(&buf[..n]);
+    }
+
+    hex::encode(hasher.finalize()).eq_ignore_ascii_case(expected)
+}
+
 pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 	let mut front = Vec::new();
 	let mut rest = Vec::new();
@@ -509,6 +392,6 @@ pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 	front
 }
 
-pub fn create_ver_dirs(dirs: LauncherDirs, ver: PathBuf) {
+pub fn create_ver_dirs(ver: PathBuf) {
 	let _ = fs::create_dir_all(ver.join("libs"));
 }

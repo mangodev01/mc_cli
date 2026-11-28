@@ -1,3 +1,4 @@
+use color_print::ceprintln;
 use jars::JarOptionBuilder;
 use std::{
 	collections::HashMap,
@@ -47,12 +48,13 @@ impl<'a> Vanilla {
 			let name = lib.name.clone();
 
 			if should_download && let Some(ref artifact) = lib.downloads.artifact {
-				let artifact = lib.downloads.artifact.as_ref().unwrap();
 				let path = Path::new(&artifact.path);
 				let dir_path = libs.join(path.parent().unwrap());
 				let download_path = libs.join(path);
 				let url = artifact.url.clone();
+				let sha1 = artifact.sha1.clone();
 				let sem = Arc::clone(&lib_semaphore);
+				let name = name.clone();
 				let mp_clone = ctx.mp.clone();
 
 				tokio::fs::create_dir_all(&dir_path)
@@ -62,14 +64,23 @@ impl<'a> Vanilla {
 				download_tasks.push(tokio::spawn(async move {
 					let _permit = sem.acquire().await.unwrap();
 
-					util::download_async(
+					let file = util::download_async(
 						&mp_clone,
 						&url,
 						&download_path,
 						format!("Downloaded {}", name),
 					)
 					.await
-					.expect("Failed to download library")
+					.expect("Failed to download library");
+
+					if ctx.conf.downloads.verify_hashes {
+						if !util::verify_sha1(&download_path, &sha1).await {
+							ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
+							std::process::exit(-1);
+						}
+					}
+
+					file
 				}));
 			}
 
@@ -81,9 +92,11 @@ impl<'a> Vanilla {
 					let dir_path = libs.join(path.parent().unwrap());
 					let download_path = libs.join(path);
 					let url = needed_classifier.url.clone();
+					let sha1 = needed_classifier.sha1.clone();
 					let libs_clone = libs.to_path_buf();
 					let extract = lib.extract.clone();
 					let mp_clone = ctx.mp.clone();
+					let name = name.clone();
 
 					tokio::fs::create_dir_all(&dir_path)
 						.await
@@ -98,6 +111,13 @@ impl<'a> Vanilla {
 						)
 						.await
 						.expect("Failed to download classifier lib");
+
+						if ctx.conf.downloads.verify_hashes {
+							if !util::verify_sha1(&download_path, &sha1).await {
+								ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
+								std::process::exit(-1);
+							}
+						}
 
 						if let Some(extract_info) = extract {
 							let option = JarOptionBuilder::builder()
@@ -145,12 +165,10 @@ impl<'a> Vanilla {
 		version_json: VanillaVersionJson,
 		version: String,
 	) {
-		let assets_dir = ctx.dirs.assets_dir;
+		let indexes_dir = ctx.dirs.indexes_dir();
+		let objects_dir = ctx.dirs.objects_dir();
 
-		let indexes_dir = assets_dir.join("indexes");
-		let objects_dir = &assets_dir.join("objects");
-
-		let asset_index_url = version_json.assetIndex.url.clone();
+		let asset_index_url = version_json.asset_index.url.clone();
 		let asset_index = util::download_text_async(
 			ctx.mp,
 			&asset_index_url,
@@ -170,9 +188,11 @@ impl<'a> Vanilla {
 			.iter()
 			.map(|asset| {
 				let hash = asset.1.hash.clone();
-				let assets_dir = assets_dir.clone();
 				let sem = Arc::clone(&semaphore);
 				let mp_clone = ctx.mp.clone();
+				let sha1 = asset.1.hash.clone();
+				let name = asset.0;
+				let objects_dir = objects_dir.clone();
 
 				async move {
 					let _permit = sem.acquire().await.unwrap();
@@ -184,22 +204,31 @@ impl<'a> Vanilla {
 					let url = format!("https://resources.download.minecraft.net/{}/{}", dir, hash);
 					let destination = dir_full.join(&hash);
 
-					match tokio::time::timeout(
+					let ret = match tokio::time::timeout(
 						tokio::time::Duration::from_secs(60),
-						util::download_async(&mp_clone, &url, &destination, asset.0.clone()),
+						util::download_async(&mp_clone, &url, &destination, name.to_string()),
 					)
 					.await
 					{
 						Ok(Ok(_)) => Ok(hash),
 						Ok(Err(e)) => {
-							eprintln!("Failed to download resource {}: {}", hash, e);
+							eprintln!("Failed to download resource {}: {}", name, e);
 							Err(format!("Download error: {}", e))
 						}
 						Err(_) => {
-							eprintln!("Download timed out for resource {}", hash);
+							eprintln!("Download timed out for resource {}", name);
 							Err(format!("Download timeout: {}", hash))
 						}
+					};
+
+					if ctx.conf.downloads.verify_hashes {
+						if !util::verify_sha1(&destination, &sha1).await {
+							ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
+							std::process::exit(-1);
+						}
 					}
+
+					ret
 				}
 			})
 			.collect::<Vec<_>>();
@@ -236,7 +265,7 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		let libs = ver.join("libs");
 
-		util::create_ver_dirs(ctx.dirs.clone(), ver.to_path_buf());
+		util::create_ver_dirs(ver.to_path_buf());
 
 		let ver_url = schema::get_ver_json_url(manifest, version.clone());
 
@@ -275,6 +304,13 @@ impl<'a> McLoader<'a> for Vanilla {
 		)
 		.await
 		.expect("Failed to download client jar");
+ 
+		if ctx.conf.downloads.verify_hashes {
+			if !util::verify_sha1(&client_jar_path, &version_json.downloads.client.sha1).await {
+				ceprintln!("<r>client jar didn't match hash {}</>", version_json.downloads.client.sha1);
+				std::process::exit(-1);
+			}
+		}
 
 		self.fetch_libs(ctx.clone(), version_json.clone(), libs)
 			.await;
@@ -421,7 +457,7 @@ impl<'a> McLoader<'a> for Vanilla {
 					}
 				}
 			}
-		} else if let Some(minecraft_arguments) = json.minecraftArguments.clone() {
+		} else if let Some(minecraft_arguments) = json.minecraft_arguments.clone() {
 			let args = minecraft_arguments
 				.split(' ')
 				.map(|s| s.to_owned())
@@ -447,9 +483,9 @@ impl<'a> McLoader<'a> for Vanilla {
 					.replace("${clientid}", &Uuid::new_v4().to_string())
 					.replace("${auth_xuid}", "0")
 					.replace("${user_type}", "legacy")
-					.replace("${version_type}", &json.r#type)
+					.replace("${version_type}", &json.kind)
 					.replace("${user_properties}", "{}")
-					.replace("${assets_index_name}", &json.assetIndex.id)
+					.replace("${assets_index_name}", &json.asset_index.id)
 					.replace("${assets_root}", assets_dir.to_str().unwrap())
 					.replace("${game_assets}", assets_dir.to_str().unwrap())
 			})
@@ -466,7 +502,7 @@ impl<'a> McLoader<'a> for Vanilla {
 			};
 			cmd.push(main);
 		} else {
-			cmd.push(json.mainClass.clone());
+			cmd.push(json.main_class.clone());
 		}
 
 		cmd.extend(game_args_resolved);

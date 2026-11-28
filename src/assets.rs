@@ -10,5 +10,7 @@ pub struct AssetIndexJson {
 #[derive(Deserialize, Debug)]
 pub struct Object {
 	pub hash: String,
-	pub size: i32,
+
+	#[serde(rename = "size")]
+	pub _size: i32,
 }

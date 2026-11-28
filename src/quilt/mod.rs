@@ -27,17 +27,9 @@ pub mod schema;
 
 pub async fn down_intermediary(
 	mp: &MultiProgress,
-	loader: &FabricLoaderVersion,
 	version: &FabricVersion,
 	ver: PathBuf,
-	release: bool,
 ) {
-	let use_release = if release {
-		"repository/release/"
-	} else {
-		"repository/snapshot/"
-	};
-
 	let intermediary_versions_text = util::download_text_no_save_async(
 		mp,
 		&Quilt::intermediary_versions(),
@@ -88,7 +80,8 @@ pub async fn down(
 		"repository/snapshot/"
 	};
 
-	down_intermediary(mp, loader, version, ver.clone(), release).await;
+	down_intermediary(mp, version, ver.clone()).await;
+
 	let loader_jar_url = format!(
 		"{}{}{}",
 		Quilt::maven(),
@@ -193,12 +186,6 @@ pub async fn down(
 
 impl<'a> McLoader<'a> for schema::Quilt {
 	async fn install(&mut self, ctx: McCtx<'a>) {
-		let use_release = if self.snapshot {
-			"repository/release/"
-		} else {
-			"repository/snapshot/"
-		};
-
 		let game_versions = util::download_text_no_save_async(
 			ctx.mp,
 			&Self::game_versions(),
@@ -250,11 +237,12 @@ impl<'a> McLoader<'a> for schema::Quilt {
 		let vers = ctx.dirs.vers_dir.clone();
 		let ver_path = vers.join(format!("quilt-{}", ver.version.clone()));
 
-		util::create_ver_dirs(ctx.dirs.clone(), ver_path.clone());
+		util::create_ver_dirs(ver_path.clone());
 
 		let mut vanilla = Vanilla::default();
 
 		let ctx = McCtx {
+			conf: ctx.conf,
 			mp: ctx.mp,
 			opt_version: Some(ver.version.clone()),
 			opt_loader_version: None,
@@ -330,7 +318,7 @@ impl<'a> McLoader<'a> for schema::Quilt {
 		};
 
 		println!("Launching minecraft client...");
-		let main_class = dbg_dev!(&self.main_class);
+		dbg_dev!(&self.main_class);
 		let game_dir = ver_dir.join("game");
 		let _ = std::fs::create_dir_all(&game_dir);
 

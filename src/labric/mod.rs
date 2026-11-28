@@ -27,7 +27,6 @@ pub mod schema;
 
 pub async fn down_intermediary(
 	mp: &MultiProgress,
-	loader: &FabricLoaderVersion,
 	version: &FabricVersion,
 	ver: PathBuf,
 ) {
@@ -80,7 +79,7 @@ pub async fn down(
 	version: &FabricVersion,
 	ver: PathBuf,
 ) -> FabricLoaderJSON {
-	down_intermediary(mp, loader, version, ver.clone()).await;
+	down_intermediary(mp, version, ver.clone()).await;
 
 	let loader_jar_url = format!("{}{}", Fabric::maven(), loader.jar_path(Labric::id()));
 
@@ -228,11 +227,12 @@ impl<'a> McLoader<'a> for Labric {
 		let vers = ctx.dirs.vers_dir.clone();
 		let ver_path = vers.join(format!("labric-{}", ver.version.clone()));
 
-		util::create_ver_dirs(ctx.dirs.clone(), ver_path.clone());
+		util::create_ver_dirs(ver_path.clone());
 
 		let mut vanilla = Vanilla::default();
 
 		let ctx = McCtx {
+			conf: ctx.conf,
 			mp: ctx.mp,
 			opt_version: Some(ver.version.clone()),
 			limit: ctx.limit.clone(),

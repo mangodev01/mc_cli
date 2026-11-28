@@ -74,10 +74,10 @@ use serde::Deserialize;
 
 #[derive(Deserialize, Debug, Clone)]
 #[allow(non_snake_case)]
+#[serde(rename_all = "camelCase")]
 pub struct MavenMetadataVersioning {
 	pub snapshot: Option<MavenMetadataSnapshot>,
 	pub versions: Option<MavenMetadataVersions>,
-	pub lastUpdated: Option<String>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -96,23 +96,20 @@ pub struct MavenMetadataSnapshot {
 #[derive(Deserialize, Debug, Clone)]
 #[allow(non_snake_case)]
 pub struct MavenMetadataRoot {
-	pub groupId: String,
-	pub artifactId: String,
-	pub version: Option<String>,
 	pub versioning: MavenMetadataVersioning,
 }
 
 #[derive(Deserialize, Debug, Clone)]
-#[allow(non_snake_case)]
+#[serde(rename_all = "camelCase")]
 pub struct MavenPomDependency {
-	pub groupId: String,
-	pub artifactId: String,
+	pub group_id: String,
+	pub artifact_id: String,
 	pub version: String,
 }
 
 impl MavenPomDependency {
 	pub fn coord(&self) -> String {
-		format!("{}:{}:{}", self.groupId, self.artifactId, self.version)
+		format!("{}:{}:{}", self.group_id, self.artifact_id, self.version)
 	}
 }
 
@@ -123,15 +120,7 @@ pub struct MavenPomDependencies {
 }
 
 #[derive(Deserialize, Debug, Clone)]
-#[allow(non_snake_case)]
+#[serde(rename_all = "camelCase")]
 pub struct MavenPomProject {
-	pub modelVersion: String,
-	pub groupId: String,
-	pub artifactId: String,
-	pub version: String,
-	pub name: String,
-	pub description: String,
-	pub url: String,
-	pub inceptionYear: String,
 	pub dependencies: MavenPomDependencies,
 }

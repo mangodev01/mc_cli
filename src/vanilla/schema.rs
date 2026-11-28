@@ -1,9 +1,6 @@
 use std::{collections::HashMap, path::PathBuf};
 
-use indicatif::MultiProgress;
 use serde::Deserialize;
-
-use crate::{app::McLoader, util};
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct VanillaVersion {
@@ -19,33 +16,34 @@ pub struct VanillaLatest {
 }
 
 #[derive(Deserialize, Debug, Clone)]
+#[allow(dead_code)]
 pub struct VanillaManifest {
 	pub latest: VanillaLatest,
 	pub versions: Vec<VanillaVersion>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
-// because serde doesn't wanna rename it for me!
-#[allow(non_snake_case)]
+#[serde(rename_all = "camelCase")]
+#[allow(dead_code)]
 pub struct VanillaAssetIndex {
 	pub id: String,
 	pub sha1: String,
 	pub size: i32,
-	pub totalSize: i32,
+	pub total_size: i32,
 	pub url: String,
 }
 
 #[derive(Deserialize, Debug, Clone)]
-// because serde doesn't wanna rename it for me!
-#[allow(non_snake_case)]
+#[serde(rename_all = "camelCase")]
 pub struct VanillaVersionJson {
 	pub arguments: Option<VanillaArguments>,
-	pub minecraftArguments: Option<String>,
+	pub minecraft_arguments: Option<String>,
 	pub downloads: VanillaDownloads,
 	pub libraries: Vec<VanillaLibrary>,
-	pub mainClass: String,
-	pub r#type: String,
-	pub assetIndex: VanillaAssetIndex,
+	pub main_class: String,
+	#[serde(rename = "type")]
+	pub kind: String,
+	pub asset_index: VanillaAssetIndex,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -90,7 +88,6 @@ pub struct VanillaLibrary {
 #[derive(Deserialize, Debug, Clone)]
 pub struct VanillaDownload {
 	pub sha1: String,
-	pub size: i32,
 	pub url: String,
 }
 
@@ -98,16 +95,12 @@ pub struct VanillaDownload {
 pub struct VanillaLibraryDownload {
 	pub path: String,
 	pub sha1: String,
-	pub size: i32,
 	pub url: String,
 }
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct VanillaDownloads {
 	pub client: VanillaDownload,
-	pub client_mappings: Option<VanillaDownload>,
-	pub server: Option<VanillaDownload>,
-	pub server_mappings: Option<VanillaDownload>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -306,16 +299,4 @@ pub fn get_ver_json_url(manifest: VanillaManifest, version: String) -> String {
 		std::process::exit(-1);
 	};
 	url
-}
-
-pub async fn get_manifest(mp: &MultiProgress) -> VanillaManifest {
-	let manifest_txt = util::download_text_no_save_async(
-		mp,
-		&Vanilla::game_versions(),
-		"Downloaded vanilla manifest".to_owned(),
-	)
-	.await
-	.expect("Failed to download vanilla manifest to RAM");
-
-	serde_json::from_str(&manifest_txt).unwrap()
 }

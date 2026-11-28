@@ -54,7 +54,7 @@ impl<'a> McLoader<'a> for Liteloader {
 
 		let vers = ctx.dirs.vers_dir.clone();
 		let ver_path = vers.join(format!("liteloader-{}", version));
-		util::create_ver_dirs(ctx.dirs.clone(), ver_path.clone());
+		util::create_ver_dirs(ver_path.clone());
 
 		let entry = versions.get(&version).unwrap();
 		let repo_url = entry.repo.url.clone();
@@ -153,6 +153,7 @@ impl<'a> McLoader<'a> for Liteloader {
 		let mut vanilla = Vanilla::default();
 
 		let ctx = McCtx {
+			conf: ctx.conf,
 			mp: ctx.mp,
 			opt_version: Some(version.clone()),
 			limit: ctx.limit.clone(),

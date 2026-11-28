@@ -1,6 +1,6 @@
-#![allow(dead_code, unused_variables)]
 mod app;
 mod assets;
+mod conf;
 mod maven;
 mod mem;
 mod modrinth;
@@ -18,7 +18,6 @@ mod rift;
 mod risugami;
 mod vanilla;
 
-use app::OpenTarget;
 use clap::Parser;
 use cli_table::{Cell as _, Table};
 use color_print::ceprintln;
@@ -26,7 +25,7 @@ use directories::ProjectDirs;
 use indicatif::MultiProgress;
 
 use crate::{
-	app::{McCtx, McLoader as _, Subcommand},
+	app::{McLoader, Subcommand},
 	babric::schema::Babric,
 	fabric::schema::Fabric,
 	labric::schema::Labric,
@@ -38,308 +37,83 @@ use crate::{
 	vanilla::schema::Vanilla,
 };
 
+async fn run<L: for<'a> McLoader<'a> + Default>(
+    args: impl for<'b> app::IntoMcCtx<'b>,
+	conf: conf::Conf,
+    dirs: util::LauncherDirs,
+) {
+    let mp = MultiProgress::new();
+    let ctx = args.into_ctx(conf, dirs, &mp);
+	let mut loader = L::default();
+
+	loader.install(ctx.clone()).await;
+	loader.launch(ctx.into_launch(vec![], false));
+}
+
+async fn run_tweak<L: for<'a> McLoader<'a> + Default>(
+    args: impl for<'b> app::IntoMcCtx<'b>,
+	conf: conf::Conf,
+    dirs: util::LauncherDirs,
+    tweak: &str
+) {
+    let mp = MultiProgress::new();
+    let ctx = args.into_ctx(conf, dirs, &mp);
+	let mut loader = L::default();
+
+	loader.install(ctx.clone()).await;
+	loader.launch(ctx.into_launch(vec!["--tweakClass".to_string(), tweak.to_string()], true));
+}
+
 #[tokio::main]
 async fn main() {
 	let app = app::App::parse();
 
 	let pdirs = ProjectDirs::from("me", "illia", "mc_cli").unwrap();
-	let launcher_dir = pdirs.data_dir();
-
 	let dirs = util::LauncherDirs::from_pdirs(pdirs);
 
-	let mp = MultiProgress::new();
+	let conf: conf::Conf = {
+		if let Ok(conf) = std::fs::read_to_string(dirs.launcher_config()) {
+			match toml::from_str::<conf::Conf>(&conf) {
+				Ok(conf) => conf,
+				Err(e) => {
+					ceprintln!("<r>{}</>", e);
+
+					std::process::exit(-1)
+				}
+			}
+		} else {
+			conf::Conf::default()
+		}
+	};
 
 	match app.command {
-		Subcommand::Vanilla {
-			version,
-			mem,
-			username,
-		} => {
-			let mut vanilla = Vanilla::default();
-			let ctx = McCtx {
-				dirs,
-				mp: &mp,
-				opt_version: version,
-				limit: mem.clone(),
-				version_dir: None,
-				opt_loader_version: None,
-				username: username.clone(),
-				javaagent: false,
-			};
+		Subcommand::Vanilla(a) => run::<Vanilla>(a, conf, dirs).await,
+		Subcommand::Javaagent(a) => run::<Vanilla>(a, conf, dirs).await,
+		Subcommand::Fabric(a) => run::<Fabric>(a, conf, dirs).await,
+		Subcommand::Labric(a) => run::<Labric>(a, conf, dirs).await,
+		Subcommand::Babric(a) => run::<Babric>(a, conf, dirs).await,
+		Subcommand::Ornithe(a) => run::<Ornithe>(a, conf, dirs).await,
+		Subcommand::Quilt(a) => run::<Quilt>(a, conf, dirs).await,
+		Subcommand::Risugami(a) => run::<Risugami>(a, conf, dirs).await,
+		Subcommand::Liteloader(a) => run_tweak::<Liteloader>(a, conf, dirs, "com.mumfrey.liteloader.launch.LiteLoaderTweaker").await,
+		Subcommand::Rift(a) => run_tweak::<Rift>(a, conf, dirs, "org.dimdev.riftloader.launch.RiftLoaderClientTweaker").await,
 
-			vanilla.install(ctx.clone()).await;
-			vanilla.launch(ctx.into_launch(vec![], false));
-		}
-		Subcommand::Javaagent {
-			version,
-			mem,
-			username,
-		} => {
-			let mut vanilla = Vanilla::default();
-			let ctx = McCtx {
-				dirs,
-				mp: &mp,
-				opt_version: version,
-				limit: mem.clone(),
-				version_dir: None,
-				opt_loader_version: None,
-				username: username.clone(),
-				javaagent: true,
-			};
-
-			vanilla.install(ctx.clone()).await;
-			vanilla.launch(ctx.into_launch(vec![], false));
-		}
-		Subcommand::Fabric {
-			version,
-			loader_version,
-			mem,
-			username,
-		} => {
-			let mut fabric = Fabric::default();
-
-			let ctx = McCtx {
-				dirs,
-				mp: &mp,
-				opt_version: version,
-				limit: mem.clone(),
-				version_dir: None,
-				opt_loader_version: loader_version,
-				username: username.clone(),
-				javaagent: true,
-			};
-
-			fabric.install(ctx.clone()).await;
-			fabric.launch(ctx.into_launch(vec![], false));
-		}
-		Subcommand::Labric {
-			version,
-			loader_version,
-			mem,
-			username,
-		} => {
-			let mut labric = Labric::default();
-
-			let ctx = McCtx {
-				dirs,
-				mp: &mp,
-				opt_version: version,
-				limit: mem.clone(),
-				version_dir: None,
-				opt_loader_version: loader_version,
-				username: username.clone(),
-				javaagent: true,
-			};
-
-			labric.install(ctx.clone()).await;
-			labric.launch(ctx.into_launch(vec![], false));
-		}
-		Subcommand::Babric {
-			loader_version,
-			mem,
-			username,
-		} => {
-			let mut babric = Babric::default();
-
-			let ctx = McCtx {
-				dirs,
-				mp: &mp,
-				opt_version: None,
-				limit: mem.clone(),
-				version_dir: None,
-				opt_loader_version: loader_version,
-				username: username.clone(),
-				javaagent: true,
-			};
-
-			babric.install(ctx.clone()).await;
-			babric.launch(ctx.into_launch(vec![], false));
-		}
-		Subcommand::Ornithe {
-			version,
-			loader_version,
-			mem,
-			username,
-		} => {
-			let mut ornithe = Ornithe::default();
-
-			let ctx = McCtx {
-				dirs,
-				mp: &mp,
-				opt_version: None,
-				limit: mem.clone(),
-				version_dir: None,
-				opt_loader_version: loader_version,
-				username: username.clone(),
-				javaagent: true,
-			};
-
-			ornithe.install(ctx.clone()).await;
-			ornithe.launch(ctx.into_launch(vec![], false));
-		}
-		Subcommand::Quilt {
-			version,
-			loader_version,
-			mem,
-			use_release,
-			username,
-		} => {
-			let mut quilt = Quilt::default();
-
-			let ctx = McCtx {
-				dirs,
-				mp: &mp,
-				opt_version: None,
-				limit: mem.clone(),
-				version_dir: None,
-				opt_loader_version: loader_version,
-				username: username.clone(),
-				javaagent: true,
-			};
-
-			quilt.install(ctx.clone()).await;
-			quilt.launch(ctx.into_launch(vec![], false));
-		}
-		Subcommand::Liteloader {
-			version,
-			loader_version,
-			mem,
-			username,
-		} => {
-			let mut liteloader = Liteloader::default();
-
-			let ctx = McCtx {
-				dirs,
-				mp: &mp,
-				opt_version: version,
-				limit: mem.clone(),
-				version_dir: None,
-				opt_loader_version: loader_version,
-				username: username.clone(),
-				javaagent: false,
-			};
-
-			liteloader.install(ctx.clone()).await;
-			liteloader.launch(ctx.into_launch(
-				vec![
-					"--tweakClass".to_string(),
-					"com.mumfrey.liteloader.launch.LiteLoaderTweaker".to_string(),
-				],
-				true,
-			));
-		}
-		Subcommand::Rift {
-			version,
-			loader_version,
-			mem,
-			username,
-		} => {
-			let mut rift = Rift::default();
-
-			let ctx = McCtx {
-				dirs,
-				mp: &mp,
-				opt_version: version,
-				limit: mem.clone(),
-				version_dir: None,
-				opt_loader_version: loader_version,
-				username: username.clone(),
-				javaagent: false,
-			};
-
-			rift.install(ctx.clone()).await;
-
-			rift.launch(ctx.into_launch(
-				vec![
-					"--tweakClass".to_string(),
-					"org.dimdev.riftloader.launch.RiftLoaderClientTweaker".to_string(),
-				],
-				true,
-			));
-		}
-		Subcommand::Risugami {
-			version,
-			mem,
-			username,
-		} => {
-			let mut risugami = Risugami::default();
-
-			let ctx = McCtx {
-				dirs,
-				mp: &mp,
-				opt_version: version,
-				limit: mem.clone(),
-				version_dir: None,
-				opt_loader_version: None,
-				username: username.clone(),
-				javaagent: false,
-			};
-
-			risugami.install(ctx.clone()).await;
-			risugami.launch(ctx.into_launch(vec![], true));
-		}
 		Subcommand::Install { mrpack } => {
+            let mp = MultiProgress::new();
+
 			mrpack::install(dirs, mp, mrpack).await;
 		}
 
 		Subcommand::Modrinth { cmd } => {
 			let cmd = modrinth::cli::ModrinthCmd::from(cmd);
-			if let Err(e) = cmd.handle(dirs, &mp).await {
+
+			if let Err(e) = cmd.handle(dirs).await {
 				ceprintln!("<r>{}</>", e);
 				std::process::exit(-1);
 			};
 		}
 
-		Subcommand::Open {
-			target: OpenTarget::Game,
-		} => {
-			open::that(dirs.game_dir()).unwrap();
-		}
-		Subcommand::Open {
-			target: OpenTarget::Shader,
-		} => {
-			open::that(dirs.shaders_dir()).unwrap();
-		}
-		Subcommand::Open {
-			target: OpenTarget::Mods,
-		} => {
-			open::that(dirs.mods_dir()).unwrap();
-		}
-		Subcommand::Open {
-			target: OpenTarget::ResourcePacks,
-		} => {
-			open::that(dirs.resourcepacks_dir()).unwrap();
-		}
-		Subcommand::Open {
-			target: OpenTarget::Saves,
-		} => {
-			open::that(dirs.saves_dir()).unwrap();
-		}
-		Subcommand::Open {
-			target: OpenTarget::Logs,
-		} => {
-			open::that(dirs.logs_dir()).unwrap();
-		}
-		Subcommand::Open {
-			target: OpenTarget::Downloads,
-		} => {
-			open::that(dirs.downloads_dir()).unwrap();
-		}
-		Subcommand::Open {
-			target: OpenTarget::Data,
-		} => {
-			open::that(dirs.data_dir()).unwrap();
-		}
-		Subcommand::Open {
-			target: OpenTarget::Config,
-		} => {
-			open::that(dirs.config_dir()).unwrap();
-		}
-		Subcommand::Open {
-			target: OpenTarget::McOptions,
-		} => {
-			open::that(dirs.options_txt()).unwrap();
-		}
+		Subcommand::Open { target } => open::that(dirs.dir_for_target(target)).unwrap(),
 		Subcommand::Versions => {
 			let path = dirs.vers_dir;
 
@@ -366,6 +140,8 @@ async fn main() {
 					("babric", "babric")
 				} else if fname.starts_with("labric-") {
 					("labric", "legacy_fabric")
+                } else if fname.starts_with("rift-") {
+                    ("rift", "rift")
 				} else {
 					("vanilla", "vanilla")
 				};

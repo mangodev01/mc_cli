@@ -125,6 +125,7 @@ impl<'a> McLoader<'a> for Risugami {
 
 		let mut vanilla = Vanilla::default();
 		let ctx = McCtx {
+			conf: ctx.conf,
 			mp: ctx.mp,
 			opt_version: Some(version.name.clone()),
 			limit: ctx.limit.clone(),
