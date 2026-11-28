@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::{
 	app::{McCtx, McLoader},
+	dbg_dev,
 	fabric::{
 		get_ver,
 		schema::{
@@ -57,7 +58,7 @@ pub async fn down_intermediary(
 	let maven_path = version::maven_to_path(intermediary.maven.clone());
 	let maven_path_with_domain = format!("{}{}", Labric::maven(), maven_path);
 
-	dbg!(&maven_path_with_domain);
+	dbg_dev!(&maven_path_with_domain);
 
 	let _ = util::download_async(
 		mp,
@@ -98,7 +99,7 @@ pub async fn down(
 	}
 
 	let loader_json_url = format!("{}{}", Fabric::maven(), loader.json_path(Labric::id()));
-	dbg!(&loader_json_url);
+	dbg_dev!(&loader_json_url);
 
 	let json_path = ver.join("fabric.json");
 
@@ -307,7 +308,7 @@ impl<'a> McLoader<'a> for Labric {
 		};
 
 		println!("Launching minecraft client...");
-		let main_class = dbg!(&self.main_class);
+		let main_class = dbg_dev!(&self.main_class);
 		let game_dir = ver_dir.join("game");
 		let _ = fs::create_dir_all(&game_dir);
 
@@ -341,11 +342,11 @@ impl<'a> McLoader<'a> for Labric {
 		cmd.push(classpath);
 		cmd.push(main_class.clone());
 		cmd.push("--gameDir".to_string());
-		let game_dir = dbg!(game_dir.to_str().unwrap().to_owned());
+		let game_dir = dbg_dev!(game_dir.to_str().unwrap().to_owned());
 		cmd.push(game_dir.clone());
 
 		cmd.push("--assetsDir".to_string());
-		let assets_dir = dbg!(
+		let assets_dir = dbg_dev!(
 			ver_dir
 				.parent()
 				.unwrap()

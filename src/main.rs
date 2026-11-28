@@ -286,6 +286,7 @@ async fn main() {
 			let cmd = modrinth::cli::ModrinthCmd::from(cmd);
 			if let Err(e) = cmd.handle(dirs, &mp).await {
 				ceprintln!("<r>{}</>", e);
+				std::process::exit(-1);
 			};
 		}
 

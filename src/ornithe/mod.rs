@@ -8,18 +8,12 @@ use indicatif::MultiProgress;
 use uuid::Uuid;
 
 use crate::{
-	app::{McCtx, McLaunchCtx, McLoader},
-	fabric::{
+	app::{McCtx, McLaunchCtx, McLoader}, dbg_dev, fabric::{
 		get_ver,
 		schema::{
 			Fabric, FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion,
 		},
-	},
-	mem,
-	ornithe::schema::Ornithe,
-	util,
-	vanilla::schema::Vanilla,
-	version,
+	}, mem, ornithe::schema::Ornithe, util, vanilla::schema::Vanilla, version,
 };
 use std::fs;
 
@@ -44,6 +38,7 @@ pub async fn down_intermediary(
 	let intermediaries: Vec<FabricIntermediaryVersion> =
 		serde_json::from_str(intermediary_versions_text.as_str())
 			.expect("Failed to deserialize intermediary version JSON");
+
 	let mut intermediary: &FabricIntermediaryVersion = &FabricIntermediaryVersion {
 		maven: "".to_string(),
 		version: "".to_string(),
@@ -59,7 +54,7 @@ pub async fn down_intermediary(
 
 	let maven_path = version::maven_to_path(intermediary.maven.clone());
 	let maven_path_with_domain = format!("{}{}{}", Ornithe::maven(), use_release, maven_path);
-	dbg!(&maven_path_with_domain);
+	dbg_dev!(&maven_path_with_domain);
 	let _ = util::download_async(
 		mp,
 		maven_path_with_domain.as_str(),
@@ -99,7 +94,7 @@ pub async fn down(
 	}
 
 	let loader_json_url = format!("{}{}", Fabric::maven(), loader.json_path(Ornithe::id()));
-	dbg!(&loader_json_url);
+	dbg_dev!(&loader_json_url);
 
 	let json_path = ver.join("fabric.json");
 
@@ -306,7 +301,7 @@ impl<'a> McLoader<'a> for Ornithe {
 		};
 
 		println!("launching minecraft client...");
-		let main_class = dbg!(&self.main_class);
+		let main_class = dbg_dev!(&self.main_class);
 		let game_dir = ver_dir.join("game");
 		let _ = fs::create_dir_all(&game_dir);
 
@@ -340,7 +335,7 @@ impl<'a> McLoader<'a> for Ornithe {
 		cmd.push(classpath);
 		cmd.push(main_class.clone());
 		cmd.push("--gameDir".to_string());
-		let game_dir = dbg!(
+		let game_dir = dbg_dev!(
 			ver_dir
 				.parent()
 				.unwrap()
@@ -354,7 +349,7 @@ impl<'a> McLoader<'a> for Ornithe {
 		cmd.push(game_dir.clone());
 
 		cmd.push("--assetsDir".to_string());
-		let assets_dir = dbg!(
+		let assets_dir = dbg_dev!(
 			ver_dir
 				.parent()
 				.unwrap()

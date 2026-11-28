@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use uuid::Uuid;
 
+use crate::dbg_dev;
 use crate::fabric::schema::{
 	Fabric, FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion,
 };
@@ -66,7 +67,7 @@ pub async fn down_intermediary(
 
 	let maven_path = version::maven_to_path(intermediary.maven.clone());
 	let maven_path_with_domain = format!("{}{}", Fabric::maven(), maven_path);
-	dbg!(&maven_path_with_domain);
+	dbg_dev!(&maven_path_with_domain);
 	let _ = util::download_async(
 		mp,
 		maven_path_with_domain.as_str(),
@@ -107,7 +108,7 @@ pub async fn down(
 
 	let loader_json_url = format!("{}{}", Fabric::maven(), loader.json_path(Fabric::id()));
 
-	dbg!(&loader_json_url);
+	dbg_dev!(&loader_json_url);
 
 	let json_path = ver.join("fabric.json");
 
@@ -316,7 +317,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 		};
 
 		println!("Launching minecraft client...");
-		let main_class = dbg!(&self.main_class);
+		let main_class = dbg_dev!(&self.main_class);
 		let game_dir = ver_dir.join("game");
 		let _ = fs::create_dir_all(&game_dir);
 
@@ -350,7 +351,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 		cmd.push(classpath);
 		cmd.push(self.main_class.clone());
 		cmd.push("--gameDir".to_string());
-		let game_dir = dbg!(
+		let game_dir = dbg_dev!(
 			ver_dir
 				.parent()
 				.unwrap()
@@ -364,7 +365,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 		cmd.push(game_dir.clone());
 
 		cmd.push("--assetsDir".to_string());
-		let assets_dir = dbg!(
+		let assets_dir = dbg_dev!(
 			ver_dir
 				.parent()
 				.unwrap()
