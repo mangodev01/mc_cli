@@ -8,12 +8,19 @@ use indicatif::MultiProgress;
 use uuid::Uuid;
 
 use crate::{
-	app::{McCtx, McLaunchCtx, McLoader}, dbg_dev, fabric::{
+	app::{McCtx, McLaunchCtx, McLoader},
+	dbg_dev,
+	fabric::{
 		get_ver,
 		schema::{
 			Fabric, FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion,
 		},
-	}, mem, ornithe::schema::Ornithe, util, vanilla::schema::Vanilla, version,
+	},
+	mem,
+	ornithe::schema::Ornithe,
+	util,
+	vanilla::schema::Vanilla,
+	version,
 };
 use std::fs;
 
@@ -222,7 +229,7 @@ impl<'a> McLoader<'a> for Ornithe {
 		let vers = ctx.dirs.vers_dir.clone();
 		let ver_path = vers.join(format!("ornithe-{}", ver.version.clone()));
 
-		util::create_dirs(ctx.dirs.clone(), ver_path.clone());
+		util::create_ver_dirs(ctx.dirs.clone(), ver_path.clone());
 
 		let mut vanilla = Vanilla::default();
 

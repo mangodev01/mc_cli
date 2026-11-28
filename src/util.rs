@@ -16,7 +16,13 @@ macro_rules! dbg_dev {
 	($val:expr $(,)?) => {{
 		let val = $val;
 		#[cfg(debug_assertions)]
-		eprintln!("[{}:{}] {} = {:#?}", file!(), line!(), stringify!($val), &val);
+		eprintln!(
+			"[{}:{}] {} = {:#?}",
+			file!(),
+			line!(),
+			stringify!($val),
+			&val
+		);
 		val
 	}};
 }
@@ -47,32 +53,37 @@ impl LauncherDirs {
 		}
 	}
 
+	fn get_or_create(&self, path: PathBuf) -> PathBuf {
+		let _ = std::fs::create_dir_all(&path);
+		path
+	}
+
 	pub fn mods_dir(&self) -> PathBuf {
-		self.game_dir.join("mods")
+		self.get_or_create(self.game_dir.join("mods"))
 	}
 
 	pub fn resourcepacks_dir(&self) -> PathBuf {
-		self.game_dir.join("resourcepacks")
+		self.get_or_create(self.game_dir.join("resourcepacks"))
 	}
 
 	pub fn saves_dir(&self) -> PathBuf {
-		self.game_dir.join("saves")
+		self.get_or_create(self.game_dir.join("saves"))
 	}
 
 	pub fn logs_dir(&self) -> PathBuf {
-		self.game_dir.join("logs")
+		self.get_or_create(self.game_dir.join("logs"))
 	}
 
 	pub fn downloads_dir(&self) -> PathBuf {
-		self.game_dir.join("downloads")
+		self.get_or_create(self.game_dir.join("downloads"))
 	}
 
 	pub fn data_dir(&self) -> PathBuf {
-		self.game_dir.join("data")
+		self.get_or_create(self.game_dir.join("data"))
 	}
 
 	pub fn config_dir(&self) -> PathBuf {
-		self.game_dir.join("config")
+		self.get_or_create(self.game_dir.join("config"))
 	}
 
 	pub fn options_txt(&self) -> PathBuf {
@@ -80,23 +91,23 @@ impl LauncherDirs {
 	}
 
 	pub fn shaders_dir(&self) -> PathBuf {
-		self.game_dir.join("shaderpacks")
+		self.get_or_create(self.game_dir.join("shaderpacks"))
 	}
 
 	pub fn game_dir(&self) -> PathBuf {
-		self.game_dir.clone()
+		self.get_or_create(self.game_dir.clone())
 	}
 
 	pub fn assets_dir(&self) -> PathBuf {
-		self.assets_dir.clone()
+		self.get_or_create(self.assets_dir.clone())
 	}
 
 	pub fn objects_dir(&self) -> PathBuf {
-		self.assets_dir.join("objects")
+		self.get_or_create(self.assets_dir.join("objects"))
 	}
 
 	pub fn indexes_dir(&self) -> PathBuf {
-		self.assets_dir.join("indexes")
+		self.get_or_create(self.assets_dir.join("indexes"))
 	}
 
 	pub fn dir_for_modrinth(&self, kind: &ModrinthProjectType) -> Option<PathBuf> {
@@ -498,10 +509,6 @@ pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 	front
 }
 
-pub fn create_dirs(dirs: LauncherDirs, ver: PathBuf) {
-	let _ = fs::create_dir_all(dirs.game_dir());
-	let _ = fs::create_dir_all(dirs.mods_dir());
+pub fn create_ver_dirs(dirs: LauncherDirs, ver: PathBuf) {
 	let _ = fs::create_dir_all(ver.join("libs"));
-	let _ = fs::create_dir_all(dirs.objects_dir());
-	let _ = fs::create_dir_all(dirs.indexes_dir());
 }

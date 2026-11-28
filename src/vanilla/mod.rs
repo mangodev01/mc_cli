@@ -236,7 +236,7 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		let libs = ver.join("libs");
 
-		util::create_dirs(ctx.dirs.clone(), ver.to_path_buf());
+		util::create_ver_dirs(ctx.dirs.clone(), ver.to_path_buf());
 
 		let ver_url = schema::get_ver_json_url(manifest, version.clone());
 

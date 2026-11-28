@@ -54,7 +54,7 @@ impl<'a> McLoader<'a> for Liteloader {
 
 		let vers = ctx.dirs.vers_dir.clone();
 		let ver_path = vers.join(format!("liteloader-{}", version));
-		util::create_dirs(ctx.dirs.clone(), ver_path.clone());
+		util::create_ver_dirs(ctx.dirs.clone(), ver_path.clone());
 
 		let entry = versions.get(&version).unwrap();
 		let repo_url = entry.repo.url.clone();
