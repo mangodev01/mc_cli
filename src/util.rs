@@ -3,6 +3,7 @@ use std::{
 	fs::{self, File},
 	io::Write as _,
 	path::{Path, PathBuf},
+	sync::OnceLock,
 };
 
 use futures_util::StreamExt as _;
@@ -11,6 +12,12 @@ use sha1::Digest as _;
 use tokio::io::AsyncReadExt as _;
 
 use crate::{app::OpenTarget, conf, modrinth::schema::ModrinthProjectType};
+
+static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+
+pub fn client() -> &'static reqwest::Client {
+	CLIENT.get_or_init(|| reqwest::Client::new())
+}
 
 #[macro_export]
 macro_rules! dbg_dev {
@@ -109,7 +116,8 @@ impl LauncherDirs {
 	}
 
 	pub fn launcher_config(&self) -> PathBuf {
-		self.get_or_create(self.config_dir.clone()).join("conf.toml")
+		self.get_or_create(self.config_dir.clone())
+			.join("conf.toml")
 	}
 
 	pub fn dir_for_modrinth(&self, kind: &ModrinthProjectType) -> Option<PathBuf> {
@@ -147,7 +155,7 @@ pub async fn download_text_async(
 	out: &Path,
 	msg: String,
 ) -> Result<String, Box<dyn Error>> {
-	let client = reqwest::Client::new();
+	let client = client();
 	let resp = client.get(url).send().await?;
 
 	let total = resp.content_length().unwrap_or(0);
@@ -181,7 +189,7 @@ pub async fn download_text_no_save_async(
 	url: &str,
 	msg: String,
 ) -> Result<String, Box<dyn Error>> {
-	let client = reqwest::Client::new();
+	let client = client();
 	let resp = client.get(url).send().await?;
 
 	let total = resp.content_length().unwrap_or(0);
@@ -214,7 +222,7 @@ pub async fn download_async(
 	out: &Path,
 	msg: String,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
-	let client = reqwest::Client::new();
+	let client = client();
 	let resp = client.get(url).send().await?;
 
 	let total = resp.content_length().unwrap_or(0);
@@ -248,7 +256,7 @@ pub async fn download_no_save_async(
 	url: &str,
 	msg: String,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
-	let client = reqwest::Client::new();
+	let client = client();
 	let resp = client.get(url).send().await?;
 
 	let total = resp.content_length().unwrap_or(0);
@@ -357,24 +365,25 @@ pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Pa
 	}
 }
 
-
 pub async fn verify_sha1(path: &std::path::Path, expected: &str) -> bool {
-    let Ok(mut file) = tokio::fs::File::open(path).await else {
+	let Ok(mut file) = tokio::fs::File::open(path).await else {
 		return false;
 	};
-    let mut hasher = sha1::Sha1::new();
-    let mut buf = vec![0u8; 64 * 1024];
+	let mut hasher = sha1::Sha1::new();
+	let mut buf = vec![0u8; 64 * 1024];
 
-    loop {
-        let Ok(n) = file.read(&mut buf).await else {
+	loop {
+		let Ok(n) = file.read(&mut buf).await else {
 			return false;
 		};
 
-        if n == 0 { break; }
-        hasher.update(&buf[..n]);
-    }
+		if n == 0 {
+			break;
+		}
+		hasher.update(&buf[..n]);
+	}
 
-    hex::encode(hasher.finalize()).eq_ignore_ascii_case(expected)
+	hex::encode(hasher.finalize()).eq_ignore_ascii_case(expected)
 }
 
 pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {
@@ -393,19 +402,13 @@ pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 }
 
 #[cfg(unix)]
-fn symlink_dir<P: AsRef<Path>, Q: AsRef<Path>>(
-    original: P,
-    link: Q,
-) -> std::io::Result<()> {
-    std::os::unix::fs::symlink(original, link)
+fn symlink_dir<P: AsRef<Path>, Q: AsRef<Path>>(original: P, link: Q) -> std::io::Result<()> {
+	std::os::unix::fs::symlink(original, link)
 }
 
 #[cfg(windows)]
-fn symlink_dir<P: AsRef<Path>, Q: AsRef<Path>>(
-    original: P,
-    link: Q,
-) -> std::io::Result<()> {
-    std::os::windows::fs::symlink_dir(original, link)
+fn symlink_dir<P: AsRef<Path>, Q: AsRef<Path>>(original: P, link: Q) -> std::io::Result<()> {
+	std::os::windows::fs::symlink_dir(original, link)
 }
 
 pub fn resolve_game_dir(dirs: LauncherDirs, ver_dir: PathBuf, conf: conf::Conf) -> PathBuf {
@@ -419,7 +422,7 @@ pub fn resolve_game_dir(dirs: LauncherDirs, ver_dir: PathBuf, conf: conf::Conf) 
 			let _ = symlink_dir(dirs.game_dir().join("saves"), game_dir.join("saves"));
 
 			game_dir
-		},
+		}
 	}
 }
 

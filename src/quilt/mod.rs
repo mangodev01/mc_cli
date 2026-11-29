@@ -8,21 +8,24 @@ use indicatif::MultiProgress;
 use uuid::Uuid;
 
 use crate::{
-	app::{McCtx, McLaunchCtx, McLoader}, dbg_dev, fabric::{
+	app::{McCtx, McLaunchCtx, McLoader},
+	dbg_dev,
+	fabric::{
 		self,
 		schema::{
 			Fabric, FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion,
 		},
-	}, mem, quilt::schema::Quilt, util, vanilla::schema::Vanilla, version,
+	},
+	mem,
+	quilt::schema::Quilt,
+	util,
+	vanilla::schema::Vanilla,
+	version,
 };
 
 pub mod schema;
 
-pub async fn down_intermediary(
-	mp: &MultiProgress,
-	version: &FabricVersion,
-	ver: PathBuf,
-) {
+pub async fn down_intermediary(mp: &MultiProgress, version: &FabricVersion, ver: PathBuf) {
 	let intermediary_versions_text = util::download_text_no_save_async(
 		mp,
 		&Quilt::intermediary_versions(),

@@ -25,11 +25,7 @@ use crate::{
 
 pub mod schema;
 
-pub async fn down_intermediary(
-	mp: &MultiProgress,
-	version: &FabricVersion,
-	ver: PathBuf,
-) {
+pub async fn down_intermediary(mp: &MultiProgress, version: &FabricVersion, ver: PathBuf) {
 	let intermediary_versions_text = util::download_text_no_save_async(
 		mp,
 		&Babric::intermediary_versions(),
