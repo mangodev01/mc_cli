@@ -112,28 +112,28 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 		prompt.push_str(&format!("[{}]\n", summary));
 	}
 
-	parsed
-		.files
-		.iter()
-		.for_each(|file| {
-			let dependencies = file
-				.dependencies
-				.iter()
-				.map(|(name, version)| format!("{name}@{version}"))
-				.collect::<Vec<_>>()
-				.join(", ");
+	parsed.files.iter().for_each(|file| {
+		let dependencies = file
+			.dependencies
+			.iter()
+			.map(|(name, version)| format!("{name}@{version}"))
+			.collect::<Vec<_>>()
+			.join(", ");
 
-			let f = format!("{} [{}]", file.path, dependencies);
+		let f = format!("{} [{}]", file.path, dependencies);
 
-			let mods = f.strip_prefix("mods/").unwrap_or(&f);
+		let mods = f.strip_prefix("mods/").unwrap_or(&f);
 
-			let res = &mods.strip_prefix("resourcepacks/").unwrap_or(mods);
+		let res = &mods.strip_prefix("resourcepacks/").unwrap_or(mods);
 
-			prompt.push_str(&format!("| {}\n", res));
-		});
+		prompt.push_str(&format!("| {}\n", res));
+	});
 
 	let confirmed = inquire::prompt_confirmation(prompt).unwrap_or_else(|e| {
-		ceprintln!("<r>failed to prompt confirmation for installing modpack: {}</r>", e);
+		ceprintln!(
+			"<r>failed to prompt confirmation for installing modpack: {}</r>",
+			e
+		);
 		std::process::exit(-1);
 	});
 
@@ -152,7 +152,9 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 					&download,
 					&dirs.game_dir.join(&file.path),
 					format!("downloaded {}", file.path),
-				).await {
+				)
+				.await
+				{
 					Ok(_) => file_downloaded = true,
 					Err(_) => continue,
 				};

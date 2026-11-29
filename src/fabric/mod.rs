@@ -31,11 +31,7 @@ pub fn get_ver(versions: Vec<FabricVersion>, version: String) -> FabricVersion {
 	ver.clone()
 }
 
-pub async fn down_intermediary(
-	mp: &MultiProgress,
-	version: &FabricVersion,
-	ver: PathBuf,
-) {
+pub async fn down_intermediary(mp: &MultiProgress, version: &FabricVersion, ver: PathBuf) {
 	if ver.join("inter.jar").exists() {
 		return;
 	}

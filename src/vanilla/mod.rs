@@ -15,7 +15,7 @@ use crate::{
 	app::{McCtx, McLaunchCtx, McLoader},
 	assets::AssetIndexJson,
 	mem, util,
-	vanilla::schema::{Vanilla, VanillaVersionJson},
+	vanilla::schema::{Vanilla, VanillaAllJavaVersions, VanillaVersionJson},
 };
 
 pub mod schema;
@@ -159,6 +159,25 @@ impl<'a> Vanilla {
 		futures_util::future::join_all(download_tasks).await;
 	}
 
+	pub async fn fetch_java(&self, ctx: McCtx<'a>, version_json: VanillaVersionJson) {
+		let all_txt = util::download_text_no_save_async(
+			ctx.mp,
+			schema::JAVA_RUNTIME_INDEX_URL,
+			"downloaded java runtime index json".to_string(),
+		)
+		.await
+		.expect("failed to download java runtime index json");
+
+		let mut all_de = serde_json::Deserializer::from_str(&all_txt);
+		let all_res = serde_path_to_error::deserialize::<_, VanillaAllJavaVersions>(&mut all_de);
+		let all = match all_res {
+			Ok(val) => val,
+			Err(err) => panic!("err: {:#?}", err),
+		};
+
+		println!("{:#?}", all);
+	}
+
 	pub async fn fetch_assets(
 		&self,
 		ctx: McCtx<'a>,
@@ -201,9 +220,23 @@ impl<'a> Vanilla {
 					let dir_full = objects_dir.join(dir);
 					let _ = fs::create_dir_all(&dir_full);
 
-					let url = format!("https://resources.download.minecraft.net/{}/{}", dir, hash);
 					let destination = dir_full.join(&hash);
 
+					if destination.is_file() {
+						if ctx.conf.downloads.verify_hashes {
+							if !util::verify_sha1(&destination, &sha1).await {
+								ceprintln!(
+									"<y>file {} didn't match hash {}, redownloading...</>",
+									name,
+									sha1
+								);
+							}
+						} else {
+							return Ok(hash);
+						}
+					}
+
+					let url = format!("https://resources.download.minecraft.net/{}/{}", dir, hash);
 					let ret = match tokio::time::timeout(
 						tokio::time::Duration::from_secs(60),
 						util::download_async(&mp_clone, &url, &destination, name.to_string()),
@@ -271,19 +304,24 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		let ver_json_path = ver.join("version.json");
 		let client_jar_path = ver.join("client.jar");
-		println!("{}", ver_url);
-		println!("{:?}", ver_json_path);
 
-		let text = util::download_text_async(
-			ctx.mp,
-			ver_url.as_str(),
-			&ver_json_path,
-			"Downloaded version.json".to_owned(),
-		)
-		.await
-		.expect("Failed to download version.json");
+		let text = if ver_json_path.is_file() {
+			std::fs::read_to_string(ver_json_path).expect("failed to read version.json")
+		} else {
+			println!("{}", ver_url);
+			println!("{:?}", ver_json_path);
 
-		let mut version_json_err = serde_json::Deserializer::from_str(text.as_str());
+			util::download_text_async(
+				ctx.mp,
+				ver_url.as_str(),
+				&ver_json_path,
+				"downloaded version.json".to_owned(),
+			)
+			.await
+			.expect("failed to download version.json")
+		};
+
+		let mut version_json_err = serde_json::Deserializer::from_str(&text);
 		let version_json_res =
 			serde_path_to_error::deserialize::<_, VanillaVersionJson>(&mut version_json_err);
 		let version_json = match version_json_res {
@@ -304,12 +342,19 @@ impl<'a> McLoader<'a> for Vanilla {
 		)
 		.await
 		.expect("Failed to download client jar");
- 
+
 		if ctx.conf.downloads.verify_hashes {
 			if !util::verify_sha1(&client_jar_path, &version_json.downloads.client.sha1).await {
-				ceprintln!("<r>client jar didn't match hash {}</>", version_json.downloads.client.sha1);
+				ceprintln!(
+					"<r>client jar didn't match hash {}</>",
+					version_json.downloads.client.sha1
+				);
 				std::process::exit(-1);
 			}
+		}
+
+		if !ctx.conf.java.use_system {
+			self.fetch_java(ctx.clone(), version_json.clone()).await;
 		}
 
 		self.fetch_libs(ctx.clone(), version_json.clone(), libs)

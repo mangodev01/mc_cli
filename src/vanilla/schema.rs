@@ -2,11 +2,16 @@ use std::{collections::HashMap, path::PathBuf};
 
 use serde::Deserialize;
 
+pub(super) const JAVA_RUNTIME_INDEX_URL: &str = "https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
+
 #[derive(Deserialize, Debug, Clone)]
 pub struct VanillaVersion {
 	pub id: String,
 	pub url: String,
 }
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct VanillaAllJavaVersions {}
 
 #[derive(Deserialize, Debug, Clone)]
 #[allow(dead_code)]
@@ -35,10 +40,18 @@ pub struct VanillaAssetIndex {
 
 #[derive(Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
+pub struct JavaVersion {
+	pub component: String,
+	pub major_version: u32,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct VanillaVersionJson {
 	pub arguments: Option<VanillaArguments>,
 	pub minecraft_arguments: Option<String>,
 	pub downloads: VanillaDownloads,
+	pub java_version: JavaVersion,
 	pub libraries: Vec<VanillaLibrary>,
 	pub main_class: String,
 	#[serde(rename = "type")]
@@ -274,6 +287,7 @@ pub fn rust_os_to_minecraft_os() -> &'static str {
 		_ => "unknown", // fallback for weird platforms
 	}
 }
+
 pub fn rust_arch_to_minecraft_arch() -> &'static str {
 	match std::env::consts::ARCH {
 		"x86_64" => "x86_64",

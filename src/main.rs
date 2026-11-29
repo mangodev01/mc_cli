@@ -38,12 +38,12 @@ use crate::{
 };
 
 async fn run<L: for<'a> McLoader<'a> + Default>(
-    args: impl for<'b> app::IntoMcCtx<'b>,
+	args: impl for<'b> app::IntoMcCtx<'b>,
 	conf: conf::Conf,
-    dirs: util::LauncherDirs,
+	dirs: util::LauncherDirs,
 ) {
-    let mp = MultiProgress::new();
-    let ctx = args.into_ctx(conf, dirs, &mp);
+	let mp = MultiProgress::new();
+	let ctx = args.into_ctx(conf, dirs, &mp);
 	let mut loader = L::default();
 
 	loader.install(ctx.clone()).await;
@@ -51,13 +51,13 @@ async fn run<L: for<'a> McLoader<'a> + Default>(
 }
 
 async fn run_tweak<L: for<'a> McLoader<'a> + Default>(
-    args: impl for<'b> app::IntoMcCtx<'b>,
+	args: impl for<'b> app::IntoMcCtx<'b>,
 	conf: conf::Conf,
-    dirs: util::LauncherDirs,
-    tweak: &str
+	dirs: util::LauncherDirs,
+	tweak: &str,
 ) {
-    let mp = MultiProgress::new();
-    let ctx = args.into_ctx(conf, dirs, &mp);
+	let mp = MultiProgress::new();
+	let ctx = args.into_ctx(conf, dirs, &mp);
 	let mut loader = L::default();
 
 	loader.install(ctx.clone()).await;
@@ -100,11 +100,27 @@ async fn main() {
 		Subcommand::Ornithe(a) => run::<Ornithe>(a, conf, dirs).await,
 		Subcommand::Quilt(a) => run::<Quilt>(a, conf, dirs).await,
 		Subcommand::Risugami(a) => run::<Risugami>(a, conf, dirs).await,
-		Subcommand::Liteloader(a) => run_tweak::<Liteloader>(a, conf, dirs, "com.mumfrey.liteloader.launch.LiteLoaderTweaker").await,
-		Subcommand::Rift(a) => run_tweak::<Rift>(a, conf, dirs, "org.dimdev.riftloader.launch.RiftLoaderClientTweaker").await,
+		Subcommand::Liteloader(a) => {
+			run_tweak::<Liteloader>(
+				a,
+				conf,
+				dirs,
+				"com.mumfrey.liteloader.launch.LiteLoaderTweaker",
+			)
+			.await
+		}
+		Subcommand::Rift(a) => {
+			run_tweak::<Rift>(
+				a,
+				conf,
+				dirs,
+				"org.dimdev.riftloader.launch.RiftLoaderClientTweaker",
+			)
+			.await
+		}
 
 		Subcommand::Install { mrpack } => {
-            let mp = MultiProgress::new();
+			let mp = MultiProgress::new();
 
 			mrpack::install(dirs, mp, mrpack).await;
 		}
@@ -145,8 +161,8 @@ async fn main() {
 					("babric", "babric")
 				} else if fname.starts_with("labric-") {
 					("labric", "legacy_fabric")
-                } else if fname.starts_with("rift-") {
-                    ("rift", "rift")
+				} else if fname.starts_with("rift-") {
+					("rift", "rift")
 				} else {
 					("vanilla", "vanilla")
 				};

@@ -184,10 +184,7 @@ impl VersionSpec {
 }
 
 impl ModrinthCmd {
-	pub async fn handle(
-		&self,
-		dirs: LauncherDirs
-	) -> Result<(), Box<dyn std::error::Error>> {
+	pub async fn handle(&self, dirs: LauncherDirs) -> Result<(), Box<dyn std::error::Error>> {
 		let client = reqwest::Client::new();
 
 		match &self.action {

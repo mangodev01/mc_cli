@@ -1,8 +1,8 @@
+- [ ] FINISH java installation managemnt
 - [x] refactor so its actually maintainable
 - [x] .mrpack support
 - [ ] modrinth search request pagination
 - [ ] bmclapi support
 - [ ] MODRINTH FACETSSSSS
-- [ ] java installatiinot managemnt
 - [ ] ms auth (see mr src)
 - [ ] config option for gamedirs to be in the verdirs, unsure tho
