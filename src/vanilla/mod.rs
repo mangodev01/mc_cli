@@ -330,9 +330,9 @@ impl<'a> McLoader<'a> for Vanilla {
 			std::process::exit(-1);
 		};
 
-		let game_dir = ver_dir.parent().unwrap().parent().unwrap().join("game");
+		let game_dir = util::resolve_game_dir(ctx.dirs.clone(), ver_dir.into(), ctx.conf);
 
-		let assets_dir = ver_dir.parent().unwrap().parent().unwrap().join("assets");
+		let assets_dir = ctx.dirs.assets_dir;
 		let libs = ver_dir.join("libs");
 
 		if !self.retain_asm_all {

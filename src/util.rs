@@ -416,7 +416,7 @@ pub fn resolve_game_dir(dirs: LauncherDirs, ver_dir: PathBuf, conf: conf::Conf) 
 			let game_dir = ver_dir.join("game");
 
 			let _ = std::fs::create_dir_all(&game_dir);
-			let _ = symlink_dir(game_dir.join("saves"), dirs.game_dir().join("saves"));
+			let _ = symlink_dir(dirs.game_dir().join("saves"), game_dir.join("saves"));
 
 			game_dir
 		},
