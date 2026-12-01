@@ -172,7 +172,13 @@ pub enum OpenTarget {
 	#[command(about = "Opens the shader directory")]
 	#[clap(alias = "shaders")]
 	Shader,
+	#[command(about = "Opens the versions directory")]
+	#[clap(alias = "vers")]
+	Versions,
+	#[command(about = "Opens the java versions directory")]
+	Java,
 	#[command(about = "Opens options.txt")]
+	#[clap(aliases = &["options", "option", "opt", "opts"])]
 	McOptions,
 }
 
