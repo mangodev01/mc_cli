@@ -96,11 +96,11 @@ pub struct ActualVanillaJavaVersionManifest {
 pub enum VanillaJavaVersionEntry {
 	File {
 		downloads: VanillaJavaVersionEntryDownloads,
-		executable: bool
+		executable: bool,
 	},
 
 	Link {
-		target: String
+		target: String,
 	},
 
 	#[serde(rename = "directory")]

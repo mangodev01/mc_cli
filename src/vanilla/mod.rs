@@ -1,3 +1,4 @@
+use crate::fs;
 use color_print::ceprintln;
 use jars::JarOptionBuilder;
 use std::{
@@ -7,12 +8,17 @@ use std::{
 	process::{Command, Stdio},
 	sync::Arc,
 };
-use crate::fs;
 use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 use crate::{
-	app::{McCtx, McLaunchCtx, McLoader}, assets::AssetIndexJson, mem, util, vanilla::schema::{ActualVanillaJavaVersionManifest, Vanilla, VanillaAllJavaVersions, VanillaJavaVersionEntry, VanillaVersionJson},
+	app::{McCtx, McLaunchCtx, McLoader},
+	assets::AssetIndexJson,
+	mem, util,
+	vanilla::schema::{
+		ActualVanillaJavaVersionManifest, Vanilla, VanillaAllJavaVersions, VanillaJavaVersionEntry,
+		VanillaVersionJson,
+	},
 };
 
 pub mod schema;
@@ -187,7 +193,8 @@ impl<'a> Vanilla {
 			schema::JAVA_RUNTIME_INDEX_URL,
 			"downloaded java runtime index json".to_string(),
 		)
-		.await {
+		.await
+		{
 			Ok(txt) => txt,
 			Err(e) => {
 				ceprintln!("<r>failed to download java runtime index json: {}</>", e);
@@ -210,95 +217,126 @@ impl<'a> Vanilla {
 				ver.version.name, ver.manifest.url
 			);
 
-            let java_dir = ctx.dirs.java_dir().join(ver.version.name.clone());
+			let java_dir = ctx.dirs.java_dir().join(ver.version.name.clone());
 
 			// skip download if already present
 			if java_dir.is_dir() {
-				println!("java {} is already installed, using that one...", ver.version.name);
+				println!(
+					"java {} is already installed, using that one...",
+					ver.version.name
+				);
 				return Some(java_dir);
 			}
 
-            tokio::fs::create_dir_all(&java_dir).await.unwrap_or_default();
+			tokio::fs::create_dir_all(&java_dir)
+				.await
+				.unwrap_or_default();
 
-            let mut links: Vec<(PathBuf, PathBuf)> = vec![];
+			let mut links: Vec<(PathBuf, PathBuf)> = vec![];
 
-            let manifest = match util::download_text_no_save_async(
-                ctx.mp,
-                &ver.manifest.url,
-                "downloading java version manifest".to_string(),
-            ).await {
-                Ok(manifest) => manifest,
-                Err(e) => {
-                    ceprintln!(
-                        "<r>failed to download vanilla java version manifest: {}</>",
-                        e
-                    );
-                    return None;
-                }
-            };
+			let manifest = match util::download_text_no_save_async(
+				ctx.mp,
+				&ver.manifest.url,
+				"downloading java version manifest".to_string(),
+			)
+			.await
+			{
+				Ok(manifest) => manifest,
+				Err(e) => {
+					ceprintln!(
+						"<r>failed to download vanilla java version manifest: {}</>",
+						e
+					);
+					return None;
+				}
+			};
 
-            if ctx.conf.downloads.verify_hashes && !fs::verify_sha1_txt(&manifest, &ver.manifest.sha1) {
-                ceprintln!(
-                    "<y>java version manifest didn't match hash {}, using system java...</>",
-                    ver.manifest.sha1
-                );
-                return None;
-            }
+			if ctx.conf.downloads.verify_hashes
+				&& !fs::verify_sha1_txt(&manifest, &ver.manifest.sha1)
+			{
+				ceprintln!(
+					"<y>java version manifest didn't match hash {}, using system java...</>",
+					ver.manifest.sha1
+				);
+				return None;
+			}
 
-            let mut manifest_de = serde_json::Deserializer::from_str(&manifest);
-            let manifest_res = serde_path_to_error::deserialize::<_, ActualVanillaJavaVersionManifest>(&mut manifest_de);
-            let manifest = match manifest_res {
-                Ok(val) => val,
-                Err(err) => panic!("err: {:#?}", err),
-            };
+			let mut manifest_de = serde_json::Deserializer::from_str(&manifest);
+			let manifest_res = serde_path_to_error::deserialize::<
+				_,
+				ActualVanillaJavaVersionManifest,
+			>(&mut manifest_de);
+			let manifest = match manifest_res {
+				Ok(val) => val,
+				Err(err) => panic!("err: {:#?}", err),
+			};
 
-            for (ref path, entry) in manifest.files {
-                let dest = java_dir.join(path);
+			for (ref path, entry) in manifest.files {
+				let dest = java_dir.join(path);
 
-                if let VanillaJavaVersionEntry::File { downloads, executable } = entry {
-                    let url = downloads.raw.url;
+				if let VanillaJavaVersionEntry::File {
+					downloads,
+					executable,
+				} = entry
+				{
+					let url = downloads.raw.url;
 
-                    tokio::fs::create_dir_all(dest.parent().unwrap()).await.unwrap_or_default();
+					tokio::fs::create_dir_all(dest.parent().unwrap())
+						.await
+						.unwrap_or_default();
 
-                    util::download_async(&ctx.mp, &url, &dest, format!("downloading $JAVA_HOME/{}", path)).await
-                        .expect(&format!("failed to download $JAVA_HOME/{}", path));
+					util::download_async(
+						&ctx.mp,
+						&url,
+						&dest,
+						format!("downloading $JAVA_HOME/{}", path),
+					)
+					.await
+					.expect(&format!("failed to download $JAVA_HOME/{}", path));
 
-                    let sha1 = downloads.raw.sha1;
+					let sha1 = downloads.raw.sha1;
 
-                    if ctx.conf.downloads.verify_hashes && !fs::verify_sha1(&dest, &sha1).await {
-                        ceprintln!(
-                            "<y>file {} didn't match hash {}, using system java...</>",
-                            dest.to_string_lossy(),
-                            sha1
-                        );
-                        return None;
-                    }
+					if ctx.conf.downloads.verify_hashes && !fs::verify_sha1(&dest, &sha1).await {
+						ceprintln!(
+							"<y>file {} didn't match hash {}, using system java...</>",
+							dest.to_string_lossy(),
+							sha1
+						);
+						return None;
+					}
 
-                    if executable && let Err(e) = fs::chmod_plus_x(&dest).await {
-						ceprintln!("<y>failed to change permissions for file {}: {}</>", dest.to_string_lossy(), e);
-                    }
-                } else if let VanillaJavaVersionEntry::Link { target } = entry {
-                    links.push((dest.clone(), dest.join(target)));
-                }
-            }
+					if executable && let Err(e) = fs::chmod_plus_x(&dest).await {
+						ceprintln!(
+							"<y>failed to change permissions for file {}: {}</>",
+							dest.to_string_lossy(),
+							e
+						);
+					}
+				} else if let VanillaJavaVersionEntry::Link { target } = entry {
+					links.push((dest.clone(), dest.join(target)));
+				}
+			}
 
-            for (dest, target) in links {
-				tokio::fs::create_dir_all(dest.parent().unwrap()).await.unwrap_or_default();
+			for (dest, target) in links {
+				tokio::fs::create_dir_all(dest.parent().unwrap())
+					.await
+					.unwrap_or_default();
 
-                if let Err(e) = fs::symlink(target.clone(), dest.clone()) {
-                    ceprintln!("<r>failed to link {} to {}: {}</>", dest.to_string_lossy(), target.to_string_lossy(), e);
-                }
-            }
+				if let Err(e) = fs::symlink(target.clone(), dest.clone()) {
+					ceprintln!(
+						"<r>failed to link {} to {}: {}</>",
+						dest.to_string_lossy(),
+						target.to_string_lossy(),
+						e
+					);
+				}
+			}
 		}
 
 		None
 	}
 
-	pub async fn fetch_assets(
-		&self,
-		ctx: McCtx<'a>,
-		version_json: VanillaVersionJson
-	) {
+	pub async fn fetch_assets(&self, ctx: McCtx<'a>, version_json: VanillaVersionJson) {
 		let indexes_dir = ctx.dirs.indexes_dir();
 		let objects_dir = ctx.dirs.objects_dir();
 
@@ -339,17 +377,21 @@ impl<'a> Vanilla {
 
 					let dir = &hash[..2];
 					let dir_full = objects_dir.join(dir);
-					tokio::fs::create_dir_all(&dir_full).await.unwrap_or_default();
+					tokio::fs::create_dir_all(&dir_full)
+						.await
+						.unwrap_or_default();
 
 					let destination = dir_full.join(&hash);
 
 					if destination.is_file() {
-						if ctx.conf.downloads.verify_hashes && !fs::verify_sha1(&destination, &sha1).await {
-                            ceprintln!(
-                                "<y>file {} didn't match hash {}, redownloading...</>",
-                                name,
-                                sha1
-                            );
+						if ctx.conf.downloads.verify_hashes
+							&& !fs::verify_sha1(&destination, &sha1).await
+						{
+							ceprintln!(
+								"<y>file {} didn't match hash {}, redownloading...</>",
+								name,
+								sha1
+							);
 						} else {
 							return Ok(hash);
 						}
@@ -373,9 +415,11 @@ impl<'a> Vanilla {
 						}
 					};
 
-					if ctx.conf.downloads.verify_hashes && !fs::verify_sha1(&destination, &sha1).await {
-                        ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
-                        std::process::exit(-1);
+					if ctx.conf.downloads.verify_hashes
+						&& !fs::verify_sha1(&destination, &sha1).await
+					{
+						ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
+						std::process::exit(-1);
 					}
 
 					ret
@@ -401,10 +445,14 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		let manifest: schema::VanillaManifest = serde_json::from_str(&manifest_txt).unwrap();
 
-		let version = ctx
-			.opt_version
-			.clone()
-			.unwrap_or(if ctx.conf.downloads.default_to_snapshot { manifest.latest.snapshot.clone() } else { manifest.latest.release.clone() });
+		let version =
+			ctx.opt_version
+				.clone()
+				.unwrap_or(if ctx.conf.downloads.default_to_snapshot {
+					manifest.latest.snapshot.clone()
+				} else {
+					manifest.latest.release.clone()
+				});
 
 		let vers = ctx.dirs.vers_dir();
 
@@ -461,7 +509,9 @@ impl<'a> McLoader<'a> for Vanilla {
 			.await
 			.expect("Failed to download client jar");
 
-			if ctx.conf.downloads.verify_hashes && !fs::verify_sha1(&client_jar_path, &version_json.downloads.client.sha1).await {
+			if ctx.conf.downloads.verify_hashes
+				&& !fs::verify_sha1(&client_jar_path, &version_json.downloads.client.sha1).await
+			{
 				ceprintln!(
 					"<r>client jar didn't match hash {}</>",
 					version_json.downloads.client.sha1
@@ -504,7 +554,8 @@ impl<'a> McLoader<'a> for Vanilla {
 		let libs = ver_dir.join("libs");
 
 		if !self.retain_asm_all {
-			let _ = std::fs::remove_dir_all(libs.join("org").join("ow2").join("asm").join("asm-all"));
+			let _ =
+				std::fs::remove_dir_all(libs.join("org").join("ow2").join("asm").join("asm-all"));
 		}
 
 		let mut classpath_paths = util::list_files_recursively(&libs);

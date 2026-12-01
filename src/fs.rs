@@ -29,7 +29,7 @@ pub fn symlink<P: AsRef<Path>, Q: AsRef<Path>>(original: P, link: Q) -> std::io:
 
 #[cfg(unix)]
 pub async fn chmod_plus_x(path: &Path) -> std::io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
+	use std::os::unix::fs::PermissionsExt;
 
 	let mut perms = tokio::fs::metadata(path).await?.permissions();
 	perms.set_mode(perms.mode() | 0o111);
@@ -67,4 +67,3 @@ pub async fn verify_sha1(path: &std::path::Path, expected: &str) -> bool {
 pub fn verify_sha1_txt(text: &str, expected: &str) -> bool {
 	hex::encode(sha1::Sha1::digest(text.as_bytes())).eq_ignore_ascii_case(expected)
 }
-

@@ -67,7 +67,7 @@ impl Default for DownloadsConf {
 	fn default() -> Self {
 		Self {
 			verify_hashes: false,
-			default_to_snapshot: true
+			default_to_snapshot: true,
 		}
 	}
 }
