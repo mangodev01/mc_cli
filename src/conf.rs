@@ -14,12 +14,14 @@ pub struct Conf {
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
+#[serde(default)]
 pub struct GameConf {
 	/// whether or not to separate game directories for each version (default: false)
 	pub game_dir_mode: GameDirMode,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
+#[serde(default)]
 pub struct JavaConf {
 	/// whether or not to use the jre in your $PATH (default: false)
 	pub use_system: bool,
@@ -44,9 +46,13 @@ pub enum GameDirMode {
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
+#[serde(default)]
 pub struct DownloadsConf {
 	/// whether or not to verify file hashes (if available) (default: false)
 	pub verify_hashes: bool,
+
+	/// whether to default to downloading the latest snapshot or the latest release (when the user doesn't specify a param) (default: true)
+	pub default_to_snapshot: bool,
 }
 
 impl Default for GameConf {
@@ -61,6 +67,7 @@ impl Default for DownloadsConf {
 	fn default() -> Self {
 		Self {
 			verify_hashes: false,
+			default_to_snapshot: true
 		}
 	}
 }

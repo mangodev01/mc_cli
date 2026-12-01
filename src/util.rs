@@ -1,15 +1,15 @@
 use std::{
 	error::Error,
-	fs::{self, File},
+	fs::File,
 	io::Write as _,
 	path::{Path, PathBuf},
 	sync::OnceLock,
 };
 
+use crate::fs;
+
 use futures_util::StreamExt as _;
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
-use sha1::Digest as _;
-use tokio::io::AsyncReadExt as _;
 
 use crate::{app::OpenTarget, conf, modrinth::schema::ModrinthProjectType};
 
@@ -38,9 +38,7 @@ macro_rules! dbg_dev {
 #[derive(Debug, Clone)]
 pub struct LauncherDirs {
 	pub config_dir: PathBuf,
-	pub game_dir: PathBuf,
-	pub assets_dir: PathBuf,
-	pub vers_dir: PathBuf,
+	pub root_dir: PathBuf,
 	pub temp_dir: PathBuf,
 }
 
@@ -55,9 +53,7 @@ impl LauncherDirs {
 
 		Self {
 			config_dir,
-			game_dir: launcher_dir.join("game"),
-			assets_dir: launcher_dir.join("assets"),
-			vers_dir: launcher_dir.join("vers"),
+			root_dir: launcher_dir.to_path_buf(),
 			temp_dir,
 		}
 	}
@@ -67,52 +63,64 @@ impl LauncherDirs {
 		path
 	}
 
-	pub fn mods_dir(&self) -> PathBuf {
-		self.get_or_create(self.game_dir.join("mods"))
-	}
-
-	pub fn resourcepacks_dir(&self) -> PathBuf {
-		self.get_or_create(self.game_dir.join("resourcepacks"))
-	}
-
-	pub fn saves_dir(&self) -> PathBuf {
-		self.get_or_create(self.game_dir.join("saves"))
-	}
-
-	pub fn logs_dir(&self) -> PathBuf {
-		self.get_or_create(self.game_dir.join("logs"))
-	}
-
-	pub fn downloads_dir(&self) -> PathBuf {
-		self.get_or_create(self.game_dir.join("downloads"))
-	}
-
-	pub fn data_dir(&self) -> PathBuf {
-		self.get_or_create(self.game_dir.join("data"))
-	}
-
-	pub fn config_dir(&self) -> PathBuf {
-		self.get_or_create(self.game_dir.join("config"))
-	}
-
-	pub fn options_txt(&self) -> PathBuf {
-		self.game_dir.join("options.txt")
-	}
-
-	pub fn shaders_dir(&self) -> PathBuf {
-		self.get_or_create(self.game_dir.join("shaderpacks"))
+	pub fn assets_dir(&self) -> PathBuf {
+		self.get_or_create(self.root_dir.join("assets"))
 	}
 
 	pub fn game_dir(&self) -> PathBuf {
-		self.get_or_create(self.game_dir.clone())
+		self.get_or_create(self.root_dir.join("game"))
+	}
+
+	pub fn mods_dir(&self) -> PathBuf {
+		self.get_or_create(self.game_dir().join("mods"))
+	}
+
+	pub fn vers_dir(&self) -> PathBuf {
+		self.get_or_create(self.game_dir().join("vers"))
+	}
+
+	pub fn resourcepacks_dir(&self) -> PathBuf {
+		self.get_or_create(self.game_dir().join("resourcepacks"))
+	}
+
+	pub fn saves_dir(&self) -> PathBuf {
+		self.get_or_create(self.game_dir().join("saves"))
+	}
+
+	pub fn logs_dir(&self) -> PathBuf {
+		self.get_or_create(self.game_dir().join("logs"))
+	}
+
+	pub fn downloads_dir(&self) -> PathBuf {
+		self.get_or_create(self.game_dir().join("downloads"))
+	}
+
+	pub fn data_dir(&self) -> PathBuf {
+		self.get_or_create(self.game_dir().join("data"))
+	}
+
+	pub fn config_dir(&self) -> PathBuf {
+		self.get_or_create(self.game_dir().join("config"))
+	}
+
+	pub fn options_txt(&self) -> PathBuf {
+		self.game_dir().join("options.txt")
+	}
+
+	pub fn shaders_dir(&self) -> PathBuf {
+		self.get_or_create(self.game_dir().join("shaderpacks"))
 	}
 
 	pub fn objects_dir(&self) -> PathBuf {
-		self.get_or_create(self.assets_dir.join("objects"))
+		self.get_or_create(self.assets_dir().join("objects"))
 	}
 
 	pub fn indexes_dir(&self) -> PathBuf {
-		self.get_or_create(self.assets_dir.join("indexes"))
+		self.get_or_create(self.assets_dir().join("indexes"))
+	}
+
+	pub fn java_dir(&self) -> PathBuf {
+		self.get_or_create(self.root_dir.join("java"))
 	}
 
 	pub fn launcher_config(&self) -> PathBuf {
@@ -286,7 +294,7 @@ pub async fn download_no_save_async(
 pub fn list_files_recursively(dir: &Path) -> Vec<PathBuf> {
 	let mut files = Vec::new();
 	if dir.is_dir() {
-		for entry in fs::read_dir(dir).unwrap() {
+		for entry in std::fs::read_dir(dir).unwrap() {
 			let entry = entry.unwrap();
 			let path = entry.path();
 			if path.is_dir() {
@@ -329,22 +337,22 @@ pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Pa
 			continue;
 		}
 
-		let _ = fs::create_dir_all(dest.parent().unwrap());
+		let _ = std::fs::create_dir_all(dest.parent().unwrap());
 		match download_async(mp, url, &dest, "Downloaded launchwrapper jar".to_owned()).await {
 			Ok(bytes) if !bytes.is_empty() => {
 				println!("Downloaded {}", path);
 			}
 			_ => {
-				let _ = fs::remove_file(&dest);
+				let _ = std::fs::remove_file(&dest);
 				eprintln!("Failed to download {}", path);
 			}
 		}
 	}
 
-	let _ = fs::remove_dir_all(libs_dir.join("net/minecraft/launchwrapper"));
+	let _ = std::fs::remove_dir_all(libs_dir.join("net/minecraft/launchwrapper"));
 
 	let vanilla_lw = libs_dir.join("net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar");
-	let _ = fs::create_dir_all(vanilla_lw.parent().unwrap());
+	let _ = std::fs::create_dir_all(vanilla_lw.parent().unwrap());
 	if !vanilla_lw.exists() {
 		match download_async(
 			mp,
@@ -358,32 +366,11 @@ pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Pa
 				println!("Downloaded net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar");
 			}
 			_ => {
-				let _ = fs::remove_file(&vanilla_lw);
+				let _ = std::fs::remove_file(&vanilla_lw);
 				eprintln!("Failed to download vanilla launchwrapper 1.12");
 			}
 		}
 	}
-}
-
-pub async fn verify_sha1(path: &std::path::Path, expected: &str) -> bool {
-	let Ok(mut file) = tokio::fs::File::open(path).await else {
-		return false;
-	};
-	let mut hasher = sha1::Sha1::new();
-	let mut buf = vec![0u8; 64 * 1024];
-
-	loop {
-		let Ok(n) = file.read(&mut buf).await else {
-			return false;
-		};
-
-		if n == 0 {
-			break;
-		}
-		hasher.update(&buf[..n]);
-	}
-
-	hex::encode(hasher.finalize()).eq_ignore_ascii_case(expected)
 }
 
 pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {
@@ -401,15 +388,6 @@ pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 	front
 }
 
-#[cfg(unix)]
-fn symlink_dir<P: AsRef<Path>, Q: AsRef<Path>>(original: P, link: Q) -> std::io::Result<()> {
-	std::os::unix::fs::symlink(original, link)
-}
-
-#[cfg(windows)]
-fn symlink_dir<P: AsRef<Path>, Q: AsRef<Path>>(original: P, link: Q) -> std::io::Result<()> {
-	std::os::windows::fs::symlink_dir(original, link)
-}
 
 pub fn resolve_game_dir(dirs: LauncherDirs, ver_dir: PathBuf, conf: conf::Conf) -> PathBuf {
 	match conf.game.game_dir_mode {
@@ -419,7 +397,7 @@ pub fn resolve_game_dir(dirs: LauncherDirs, ver_dir: PathBuf, conf: conf::Conf) 
 			let game_dir = ver_dir.join("game");
 
 			let _ = std::fs::create_dir_all(&game_dir);
-			let _ = symlink_dir(dirs.game_dir().join("saves"), game_dir.join("saves"));
+			let _ = fs::symlink(dirs.game_dir().join("saves"), game_dir.join("saves"));
 
 			game_dir
 		}
@@ -427,5 +405,5 @@ pub fn resolve_game_dir(dirs: LauncherDirs, ver_dir: PathBuf, conf: conf::Conf) 
 }
 
 pub fn create_ver_dirs(ver: PathBuf) {
-	let _ = fs::create_dir_all(ver.join("libs"));
+	let _ = std::fs::create_dir_all(ver.join("libs"));
 }

@@ -229,7 +229,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 			ver.version, loader_version, loader_build, ctx.limit, ctx.username
 		);
 
-		let vers = ctx.dirs.vers_dir.clone();
+		let vers = ctx.dirs.vers_dir();
 		let ver_path = vers.join(format!("fabric-{}", ver.version.clone()));
 
 		util::create_ver_dirs(ver_path.clone());

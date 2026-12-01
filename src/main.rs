@@ -5,6 +5,7 @@ mod maven;
 mod mem;
 mod modrinth;
 mod util;
+mod fs;
 mod version;
 
 mod babric;
@@ -136,7 +137,7 @@ async fn main() {
 
 		Subcommand::Open { target } => open::that(dirs.dir_for_target(target)).unwrap(),
 		Subcommand::Versions => {
-			let path = dirs.vers_dir;
+			let path = dirs.vers_dir();
 
 			println!("Installed versions:");
 

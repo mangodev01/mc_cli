@@ -220,7 +220,7 @@ impl<'a> McLoader<'a> for Labric {
 			ver.version, loader_version, loader_build, ctx.limit, ctx.username
 		);
 
-		let vers = ctx.dirs.vers_dir.clone();
+		let vers = ctx.dirs.vers_dir();
 		let ver_path = vers.join(format!("labric-{}", ver.version.clone()));
 
 		util::create_ver_dirs(ver_path.clone());
@@ -342,18 +342,10 @@ impl<'a> McLoader<'a> for Labric {
 		cmd.push(game_dir.clone());
 
 		cmd.push("--assetsDir".to_string());
-		let assets_dir = dbg_dev!(
-			ver_dir
-				.parent()
-				.unwrap()
-				.parent()
-				.unwrap()
-				.join("assets")
-				.to_str()
-				.unwrap()
-				.to_string()
-		);
-		cmd.push(assets_dir);
+
+		let assets_dir = ctx.dirs.assets_dir();
+		cmd.push(assets_dir.to_string_lossy().to_string());
+
 		cmd.push("--assetIndex".to_string());
 		let ver = ver_dir
 			.file_name()
