@@ -113,7 +113,7 @@ impl<'a> McLoader<'a> for Rift {
 			}
 		};
 
-		let vers = ctx.dirs.vers_dir.clone();
+		let vers = ctx.dirs.vers_dir();
 		let ver_path = vers.join(format!("rift-{}", ver));
 		let lib_path = ver_path.join("libs");
 		let jar_path = ver_path.join("rift.jar");
@@ -177,12 +177,12 @@ impl<'a> McLoader<'a> for Rift {
 		let json: VanillaVersionJson =
 			serde_json::from_str(&text).expect("Failed to parse version json");
 
-		Vanilla {
-			json: Some(json),
-			ver_dir: Some(ver_dir.clone()),
-			main_class: self.main_class.clone(),
-			retain_asm_all: true,
-		}
+		Vanilla::new(
+			Some(json),
+			Some(ver_dir.clone()),
+			self.main_class.clone(),
+			true,
+		)
 		.launch(ctx);
 	}
 

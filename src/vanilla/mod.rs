@@ -2,20 +2,17 @@ use color_print::ceprintln;
 use jars::JarOptionBuilder;
 use std::{
 	collections::HashMap,
-	fs,
 	io::{BufRead, BufReader},
 	path::{Path, PathBuf},
 	process::{Command, Stdio},
 	sync::Arc,
 };
+use crate::fs;
 use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 use crate::{
-	app::{McCtx, McLaunchCtx, McLoader},
-	assets::AssetIndexJson,
-	mem, util,
-	vanilla::schema::{Vanilla, VanillaAllJavaVersions, VanillaVersionJson},
+	app::{McCtx, McLaunchCtx, McLoader}, assets::AssetIndexJson, mem, util, vanilla::schema::{ActualVanillaJavaVersionManifest, Vanilla, VanillaAllJavaVersions, VanillaJavaVersionEntry, VanillaVersionJson},
 };
 
 pub mod schema;
@@ -23,6 +20,21 @@ pub mod schema;
 const MAX_CONCURRENT_DOWNLOADS: i32 = 8;
 
 impl<'a> Vanilla {
+	pub fn new(
+		json: Option<VanillaVersionJson>,
+		ver_dir: Option<PathBuf>,
+		main_class: String,
+		retain_asm_all: bool,
+	) -> Self {
+		Self {
+			json,
+			ver_dir,
+			main_class,
+			java_exec: "java".to_string(),
+			retain_asm_all,
+		}
+	}
+
 	pub async fn fetch_libs(
 		&self,
 		ctx: McCtx<'a>,
@@ -51,6 +63,11 @@ impl<'a> Vanilla {
 				let path = Path::new(&artifact.path);
 				let dir_path = libs.join(path.parent().unwrap());
 				let download_path = libs.join(path);
+
+				if download_path.is_file() {
+					continue;
+				}
+
 				let url = artifact.url.clone();
 				let sha1 = artifact.sha1.clone();
 				let sem = Arc::clone(&lib_semaphore);
@@ -74,7 +91,7 @@ impl<'a> Vanilla {
 					.expect("Failed to download library");
 
 					if ctx.conf.downloads.verify_hashes {
-						if !util::verify_sha1(&download_path, &sha1).await {
+						if !fs::verify_sha1(&download_path, &sha1).await {
 							ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
 							std::process::exit(-1);
 						}
@@ -113,7 +130,7 @@ impl<'a> Vanilla {
 						.expect("Failed to download classifier lib");
 
 						if ctx.conf.downloads.verify_hashes {
-							if !util::verify_sha1(&download_path, &sha1).await {
+							if !fs::verify_sha1(&download_path, &sha1).await {
 								ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
 								std::process::exit(-1);
 							}
@@ -159,14 +176,24 @@ impl<'a> Vanilla {
 		futures_util::future::join_all(download_tasks).await;
 	}
 
-	pub async fn fetch_java(&self, ctx: McCtx<'a>, version_json: VanillaVersionJson) {
-		let all_txt = util::download_text_no_save_async(
+	/// fetch java, returns the JAVA_HOME of the installed java runtime
+	pub async fn fetch_java(
+		&self,
+		ctx: McCtx<'a>,
+		version_json: VanillaVersionJson,
+	) -> Option<PathBuf> {
+		let all_txt = match util::download_text_no_save_async(
 			ctx.mp,
 			schema::JAVA_RUNTIME_INDEX_URL,
 			"downloaded java runtime index json".to_string(),
 		)
-		.await
-		.expect("failed to download java runtime index json");
+		.await {
+			Ok(txt) => txt,
+			Err(e) => {
+				ceprintln!("<r>failed to download java runtime index json: {}</>", e);
+				return None;
+			}
+		};
 
 		let mut all_de = serde_json::Deserializer::from_str(&all_txt);
 		let all_res = serde_path_to_error::deserialize::<_, VanillaAllJavaVersions>(&mut all_de);
@@ -175,27 +202,121 @@ impl<'a> Vanilla {
 			Err(err) => panic!("err: {:#?}", err),
 		};
 
-		println!("{:#?}", all);
+		if let Some(vers) = all.platform()
+			&& let Some(ver) = vers.get(version_json.java_version)
+		{
+			println!(
+				"installing java {} from {}",
+				ver.version.name, ver.manifest.url
+			);
+
+            let java_dir = ctx.dirs.java_dir().join(ver.version.name.clone());
+
+			// skip download if already present
+			if java_dir.is_dir() {
+				println!("java {} is already installed, using that one...", ver.version.name);
+				return Some(java_dir);
+			}
+
+            tokio::fs::create_dir_all(&java_dir).await.unwrap_or_default();
+
+            let mut links: Vec<(PathBuf, PathBuf)> = vec![];
+
+            let manifest = match util::download_text_no_save_async(
+                ctx.mp,
+                &ver.manifest.url,
+                "downloading java version manifest".to_string(),
+            ).await {
+                Ok(manifest) => manifest,
+                Err(e) => {
+                    ceprintln!(
+                        "<r>failed to download vanilla java version manifest: {}</>",
+                        e
+                    );
+                    return None;
+                }
+            };
+
+            if ctx.conf.downloads.verify_hashes && !fs::verify_sha1_txt(&manifest, &ver.manifest.sha1) {
+                ceprintln!(
+                    "<y>java version manifest didn't match hash {}, using system java...</>",
+                    ver.manifest.sha1
+                );
+                return None;
+            }
+
+            let mut manifest_de = serde_json::Deserializer::from_str(&manifest);
+            let manifest_res = serde_path_to_error::deserialize::<_, ActualVanillaJavaVersionManifest>(&mut manifest_de);
+            let manifest = match manifest_res {
+                Ok(val) => val,
+                Err(err) => panic!("err: {:#?}", err),
+            };
+
+            for (ref path, entry) in manifest.files {
+                let dest = java_dir.join(path);
+
+                if let VanillaJavaVersionEntry::File { downloads, executable } = entry {
+                    let url = downloads.raw.url;
+
+                    tokio::fs::create_dir_all(dest.parent().unwrap()).await.unwrap_or_default();
+
+                    util::download_async(&ctx.mp, &url, &dest, format!("downloading $JAVA_HOME/{}", path)).await
+                        .expect(&format!("failed to download $JAVA_HOME/{}", path));
+
+                    let sha1 = downloads.raw.sha1;
+
+                    if ctx.conf.downloads.verify_hashes && !fs::verify_sha1(&dest, &sha1).await {
+                        ceprintln!(
+                            "<y>file {} didn't match hash {}, using system java...</>",
+                            dest.to_string_lossy(),
+                            sha1
+                        );
+                        return None;
+                    }
+
+                    if executable && let Err(e) = fs::chmod_plus_x(&dest).await {
+						ceprintln!("<y>failed to change permissions for file {}: {}</>", dest.to_string_lossy(), e);
+                    }
+                } else if let VanillaJavaVersionEntry::Link { target } = entry {
+                    links.push((dest.clone(), dest.join(target)));
+                }
+            }
+
+            for (dest, target) in links {
+				tokio::fs::create_dir_all(dest.parent().unwrap()).await.unwrap_or_default();
+
+                if let Err(e) = fs::symlink(target.clone(), dest.clone()) {
+                    ceprintln!("<r>failed to link {} to {}: {}</>", dest.to_string_lossy(), target.to_string_lossy(), e);
+                }
+            }
+		}
+
+		None
 	}
 
 	pub async fn fetch_assets(
 		&self,
 		ctx: McCtx<'a>,
-		version_json: VanillaVersionJson,
-		version: String,
+		version_json: VanillaVersionJson
 	) {
 		let indexes_dir = ctx.dirs.indexes_dir();
 		let objects_dir = ctx.dirs.objects_dir();
 
-		let asset_index_url = version_json.asset_index.url.clone();
-		let asset_index = util::download_text_async(
-			ctx.mp,
-			&asset_index_url,
-			&indexes_dir.join(format!("{}.json", version)),
-			"Downloaded asset index".to_owned(),
-		)
-		.await
-		.expect("Failed to download asset index json");
+		let indexes_path = &indexes_dir.join(format!("{}.json", version_json.asset_index.id));
+
+		let asset_index = if !indexes_path.is_file() {
+			let asset_index_url = version_json.asset_index.url.clone();
+			util::download_text_async(
+				ctx.mp,
+				&asset_index_url,
+				indexes_path,
+				"Downloaded asset index".to_owned(),
+			)
+			.await
+			.expect("Failed to download asset index json")
+		} else {
+			tokio::fs::read_to_string(indexes_path).await.unwrap()
+		};
 
 		let asset_index_json: AssetIndexJson =
 			serde_json::from_str(&asset_index).expect("Failed to parse asset index json");
@@ -218,19 +339,17 @@ impl<'a> Vanilla {
 
 					let dir = &hash[..2];
 					let dir_full = objects_dir.join(dir);
-					let _ = fs::create_dir_all(&dir_full);
+					tokio::fs::create_dir_all(&dir_full).await.unwrap_or_default();
 
 					let destination = dir_full.join(&hash);
 
 					if destination.is_file() {
-						if ctx.conf.downloads.verify_hashes {
-							if !util::verify_sha1(&destination, &sha1).await {
-								ceprintln!(
-									"<y>file {} didn't match hash {}, redownloading...</>",
-									name,
-									sha1
-								);
-							}
+						if ctx.conf.downloads.verify_hashes && !fs::verify_sha1(&destination, &sha1).await {
+                            ceprintln!(
+                                "<y>file {} didn't match hash {}, redownloading...</>",
+                                name,
+                                sha1
+                            );
 						} else {
 							return Ok(hash);
 						}
@@ -254,11 +373,9 @@ impl<'a> Vanilla {
 						}
 					};
 
-					if ctx.conf.downloads.verify_hashes {
-						if !util::verify_sha1(&destination, &sha1).await {
-							ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
-							std::process::exit(-1);
-						}
+					if ctx.conf.downloads.verify_hashes && !fs::verify_sha1(&destination, &sha1).await {
+                        ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
+                        std::process::exit(-1);
 					}
 
 					ret
@@ -287,9 +404,9 @@ impl<'a> McLoader<'a> for Vanilla {
 		let version = ctx
 			.opt_version
 			.clone()
-			.unwrap_or(manifest.latest.snapshot.clone());
+			.unwrap_or(if ctx.conf.downloads.default_to_snapshot { manifest.latest.snapshot.clone() } else { manifest.latest.release.clone() });
 
-		let vers = ctx.dirs.vers_dir.clone();
+		let vers = ctx.dirs.vers_dir();
 
 		let binding = vers.join(version.as_str());
 		let ver = ctx.version_dir.unwrap_or(&binding);
@@ -334,17 +451,17 @@ impl<'a> McLoader<'a> for Vanilla {
 		// download minecraft jar
 		let client_url = version_json.downloads.client.url.clone();
 
-		let _ = util::download_async(
-			ctx.mp,
-			client_url.as_str(),
-			&client_jar_path,
-			"Downloaded client jar".to_owned(),
-		)
-		.await
-		.expect("Failed to download client jar");
+		if !client_jar_path.is_file() {
+			let _ = util::download_async(
+				ctx.mp,
+				client_url.as_str(),
+				&client_jar_path,
+				"Downloaded client jar".to_owned(),
+			)
+			.await
+			.expect("Failed to download client jar");
 
-		if ctx.conf.downloads.verify_hashes {
-			if !util::verify_sha1(&client_jar_path, &version_json.downloads.client.sha1).await {
+			if ctx.conf.downloads.verify_hashes && !fs::verify_sha1(&client_jar_path, &version_json.downloads.client.sha1).await {
 				ceprintln!(
 					"<r>client jar didn't match hash {}</>",
 					version_json.downloads.client.sha1
@@ -354,12 +471,18 @@ impl<'a> McLoader<'a> for Vanilla {
 		}
 
 		if !ctx.conf.java.use_system {
-			self.fetch_java(ctx.clone(), version_json.clone()).await;
+			let java_home = self.fetch_java(ctx.clone(), version_json.clone()).await;
+
+			if let Some(home) = java_home
+				&& !ctx.conf.java.use_system
+			{
+				self.java_exec = format!("{}/bin/java", home.to_string_lossy());
+			}
 		}
 
 		self.fetch_libs(ctx.clone(), version_json.clone(), libs)
 			.await;
-		self.fetch_assets(ctx, version_json, version).await;
+		self.fetch_assets(ctx, version_json).await;
 	}
 
 	fn launch(&self, ctx: McLaunchCtx) {
@@ -377,11 +500,11 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		let game_dir = util::resolve_game_dir(ctx.dirs.clone(), ver_dir.into(), ctx.conf);
 
-		let assets_dir = ctx.dirs.assets_dir;
+		let assets_dir = ctx.dirs.assets_dir();
 		let libs = ver_dir.join("libs");
 
 		if !self.retain_asm_all {
-			let _ = fs::remove_dir_all(libs.join("org").join("ow2").join("asm").join("asm-all"));
+			let _ = std::fs::remove_dir_all(libs.join("org").join("ow2").join("asm").join("asm-all"));
 		}
 
 		let mut classpath_paths = util::list_files_recursively(&libs);
@@ -408,7 +531,7 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		if ctx.javaagent {
 			let agents_dir = game_dir.join("agents");
-			let _ = std::fs::create_dir_all(&agents_dir);
+			std::fs::create_dir_all(&agents_dir).unwrap_or_default();
 
 			let dir = std::fs::read_dir(agents_dir);
 
@@ -554,7 +677,7 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		println!("cmd: {:?}", cmd);
 
-		let mut process = Command::new("java")
+		let mut process = Command::new(&self.java_exec)
 			.current_dir(game_dir)
 			.args(&cmd)
 			.stdout(Stdio::piped())

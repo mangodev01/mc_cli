@@ -11,10 +11,123 @@ pub struct VanillaVersion {
 }
 
 #[derive(Deserialize, Debug, Clone)]
-pub struct VanillaAllJavaVersions {}
+#[serde(rename_all = "kebab-case")]
+pub struct VanillaAllJavaVersions {
+	pub linux: VanillaPlatformJavaVersions,
+	pub linux_i386: VanillaPlatformJavaVersions,
+	pub mac_os: VanillaPlatformJavaVersions,
+	pub mac_os_arm64: VanillaPlatformJavaVersions,
+	pub windows_arm64: VanillaPlatformJavaVersions,
+	pub windows_x64: VanillaPlatformJavaVersions,
+	pub windows_x86: VanillaPlatformJavaVersions,
+}
+
+impl VanillaAllJavaVersions {
+	pub fn platform(&self) -> Option<&VanillaPlatformJavaVersions> {
+		match (std::env::consts::OS, std::env::consts::ARCH) {
+			("linux", "x86_64") => Some(&self.linux),
+			("linux", "x86") => Some(&self.linux_i386),
+			("macos", "x86_64") => Some(&self.mac_os),
+			("macos", "aarch64") => Some(&self.mac_os_arm64),
+			("windows", "x86_64") => Some(&self.windows_x64),
+			("windows", "x86") => Some(&self.windows_x86),
+			("windows", "aarch64") => Some(&self.windows_arm64),
+			_ => None,
+		}
+	}
+}
 
 #[derive(Deserialize, Debug, Clone)]
-#[allow(dead_code)]
+#[serde(rename_all = "kebab-case")]
+pub struct VanillaPlatformJavaVersions {
+	pub java_runtime_alpha: Vec<VanillaJavaVersion>,
+	pub java_runtime_beta: Vec<VanillaJavaVersion>,
+	pub java_runtime_delta: Vec<VanillaJavaVersion>,
+	pub java_runtime_epsilon: Vec<VanillaJavaVersion>,
+	pub java_runtime_gamma: Vec<VanillaJavaVersion>,
+	pub java_runtime_gamma_snapshot: Vec<VanillaJavaVersion>,
+	pub jre_legacy: Vec<VanillaJavaVersion>,
+	pub minecraft_java_exe: Vec<VanillaJavaVersion>,
+}
+
+impl VanillaPlatformJavaVersions {
+	pub fn get(&self, version: JavaVersion) -> Option<&VanillaJavaVersion> {
+		let versions = match version.component.as_str() {
+			"java-runtime-alpha" => &self.java_runtime_alpha,
+			"java-runtime-beta" => &self.java_runtime_beta,
+			"java-runtime-delta" => &self.java_runtime_delta,
+			"java-runtime-epsilon" => &self.java_runtime_epsilon,
+			"java-runtime-gamma" => &self.java_runtime_gamma,
+			"java-runtime-gamma-snapshot" => &self.java_runtime_gamma_snapshot,
+			"jre-legacy" => &self.jre_legacy,
+			"minecraft-java-exe" => &self.minecraft_java_exe,
+			_ => return None,
+		};
+
+		versions.iter().find(|x| {
+			x.version
+				.name
+				.starts_with(&version.major_version.to_string())
+		})
+	}
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "kebab-case")]
+pub struct VanillaJavaVersion {
+	pub manifest: VanillaJavaVersionManifest,
+	pub version: VanillaJavaVersionVersion,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "kebab-case")]
+pub struct VanillaJavaVersionVersion {
+	pub name: String,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ActualVanillaJavaVersionManifest {
+	pub files: HashMap<String, VanillaJavaVersionEntry>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase", tag = "type")]
+pub enum VanillaJavaVersionEntry {
+	File {
+		downloads: VanillaJavaVersionEntryDownloads,
+		executable: bool
+	},
+
+	Link {
+		target: String
+	},
+
+	#[serde(rename = "directory")]
+	Dir,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct VanillaJavaVersionEntryDownloads {
+	pub raw: VanillaJavaVersionDownload,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct VanillaJavaVersionDownload {
+	pub sha1: String,
+	pub url: String,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "kebab-case")]
+pub struct VanillaJavaVersionManifest {
+	pub sha1: String,
+	pub url: String,
+}
+
+#[derive(Deserialize, Debug, Clone)]
 pub struct VanillaLatest {
 	pub release: String,
 	pub snapshot: String,
@@ -174,6 +287,7 @@ pub struct Vanilla {
 	pub json: Option<VanillaVersionJson>,
 	pub ver_dir: Option<PathBuf>,
 	pub main_class: String,
+	pub java_exec: String,
 	pub retain_asm_all: bool,
 }
 
@@ -185,23 +299,23 @@ pub fn matches_os_rule(rule: &VanillaRule) -> bool {
 	}
 	match os.clone().unwrap().clone() {
 		Os::Name { name } => {
-			let os = rust_os_to_minecraft_os();
+			let os = get_os();
 			if name == os {
 				matches_rule = true;
 			}
 		}
 		Os::Arch { arch } => {
-			let cur_arch = rust_arch_to_minecraft_arch();
+			let cur_arch = get_arch();
 			if arch == cur_arch {
 				matches_rule = true;
 			}
 		}
 		Os::Both { name, arch } => {
-			let cur_arch = rust_arch_to_minecraft_arch();
+			let cur_arch = get_arch();
 			if arch == cur_arch {
 				matches_rule = true;
 			}
-			let os = rust_os_to_minecraft_os();
+			let os = get_os();
 			if name == os && matches_rule {
 				matches_rule = true;
 			}
@@ -279,7 +393,7 @@ pub fn hashmap_contains<K: Eq + std::hash::Hash, V: PartialEq>(
 	small.iter().all(|(k, v)| big.get(k) == Some(v))
 }
 
-pub fn rust_os_to_minecraft_os() -> &'static str {
+pub fn get_os() -> &'static str {
 	match std::env::consts::OS {
 		"windows" => "windows",
 		"macos" => "osx",
@@ -288,7 +402,7 @@ pub fn rust_os_to_minecraft_os() -> &'static str {
 	}
 }
 
-pub fn rust_arch_to_minecraft_arch() -> &'static str {
+pub fn get_arch() -> &'static str {
 	match std::env::consts::ARCH {
 		"x86_64" => "x86_64",
 		"x86" => "x86",

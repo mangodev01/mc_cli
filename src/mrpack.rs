@@ -150,7 +150,7 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 				match util::download_async(
 					&mp,
 					&download,
-					&dirs.game_dir.join(&file.path),
+					&dirs.game_dir().join(&file.path),
 					format!("downloaded {}", file.path),
 				)
 				.await
@@ -170,3 +170,5 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 		std::process::exit(-1);
 	}
 }
+
+// MEOWWWWWWWW

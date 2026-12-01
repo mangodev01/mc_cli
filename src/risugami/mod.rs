@@ -121,7 +121,10 @@ impl<'a> McLoader<'a> for Risugami {
 			return;
 		}
 
-		let risugami_dir = ctx.dirs.vers_dir.join(format!("risugami-{}", version.name));
+		let risugami_dir = ctx
+			.dirs
+			.vers_dir()
+			.join(format!("risugami-{}", version.name));
 
 		let mut vanilla = Vanilla::default();
 		let ctx = McCtx {
@@ -206,13 +209,7 @@ impl<'a> McLoader<'a> for Risugami {
 		let json: VanillaVersionJson =
 			serde_json::from_str(&text).expect("Failed to parse version json");
 
-		Vanilla {
-			json: Some(json),
-			ver_dir: Some(ver_dir.clone()),
-			main_class: String::new(),
-			retain_asm_all: false,
-		}
-		.launch(ctx);
+		Vanilla::new(Some(json), Some(ver_dir.clone()), String::new(), false).launch(ctx);
 	}
 
 	fn game_versions() -> String {

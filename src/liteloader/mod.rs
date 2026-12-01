@@ -52,7 +52,7 @@ impl<'a> McLoader<'a> for Liteloader {
 
 		println!("Launching {}...", version);
 
-		let vers = ctx.dirs.vers_dir.clone();
+		let vers = ctx.dirs.vers_dir();
 		let ver_path = vers.join(format!("liteloader-{}", version));
 		util::create_ver_dirs(ver_path.clone());
 
@@ -206,12 +206,12 @@ impl<'a> McLoader<'a> for Liteloader {
 		let json: VanillaVersionJson =
 			serde_json::from_str(&text).expect("Failed to parse version json");
 
-		Vanilla {
-			json: Some(json),
-			ver_dir: Some(ver_dir.clone()),
-			main_class: self.main_class.clone(),
-			retain_asm_all: true,
-		}
+		Vanilla::new(
+			Some(json),
+			Some(ver_dir.clone()),
+			self.main_class.clone(),
+			true,
+		)
 		.launch(ctx);
 	}
 
