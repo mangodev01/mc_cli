@@ -1,11 +1,11 @@
 mod app;
 mod assets;
 mod conf;
+mod fs;
 mod maven;
 mod mem;
 mod modrinth;
 mod util;
-mod fs;
 mod version;
 
 mod babric;

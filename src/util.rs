@@ -388,7 +388,6 @@ pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 	front
 }
 
-
 pub fn resolve_game_dir(dirs: LauncherDirs, ver_dir: PathBuf, conf: conf::Conf) -> PathBuf {
 	match conf.game.game_dir_mode {
 		conf::GameDirMode::Shared => dirs.game_dir(),
