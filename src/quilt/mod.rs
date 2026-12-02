@@ -1,11 +1,9 @@
 use std::{
-	io::{BufRead as _, BufReader},
 	path::{Path, PathBuf},
-	process::{Command, Stdio},
 };
+use crate::fabric_like;
 
 use indicatif::MultiProgress;
-use uuid::Uuid;
 
 use crate::{
 	app::{McCtx, McLaunchCtx, McLoader},
@@ -13,7 +11,7 @@ use crate::{
 	fabric::{
 		self,
 		schema::{
-			Fabric, FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion,
+			Fabric, FabricLoaderJSON, FabricLoaderVersion, FabricVersion,
 		},
 	},
 	mem,
@@ -24,44 +22,6 @@ use crate::{
 };
 
 pub mod schema;
-
-pub async fn down_intermediary(mp: &MultiProgress, version: &FabricVersion, ver: PathBuf) {
-	let intermediary_versions_text = util::download_text_no_save_async(
-		mp,
-		&Quilt::intermediary_versions(),
-		"Downloaded intermediary version JSON".to_string(),
-	)
-	.await
-	.expect("Failed to download intermediary version JSON");
-
-	let intermediaries: Vec<FabricIntermediaryVersion> =
-		serde_json::from_str(intermediary_versions_text.as_str())
-			.expect("Failed to deserialize intermediary version JSON");
-	let mut intermediary: &FabricIntermediaryVersion = &FabricIntermediaryVersion {
-		maven: "".to_string(),
-		version: "".to_string(),
-	};
-
-	intermediaries.iter().any(|i| {
-		if i.version == version.version {
-			intermediary = i;
-			return true;
-		}
-		false
-	});
-
-	let maven_path = version::maven_to_path(intermediary.maven.clone());
-	let maven_path_with_domain = format!("{}{}", Fabric::maven(), maven_path);
-	dbg_dev!(&maven_path_with_domain);
-	let _ = util::download_async(
-		mp,
-		maven_path_with_domain.as_str(),
-		ver.join("inter.jar").as_ref(),
-		"Downloaded intermediary...".to_string(),
-	)
-	.await
-	.expect("Failed to download intermediary");
-}
 
 pub async fn down(
 	mp: &MultiProgress,
@@ -76,7 +36,7 @@ pub async fn down(
 		"repository/snapshot/"
 	};
 
-	down_intermediary(mp, version, ver.clone()).await;
+	fabric_like::intermediary(mp, version, ver.clone(), Fabric::intermediary_versions(), Fabric::maven()).await;
 
 	let loader_jar_url = format!(
 		"{}{}{}",
@@ -303,6 +263,7 @@ impl<'a> McLoader<'a> for schema::Quilt {
 
 		self.main_class = parsed_json.mainClass.client;
 		self.ver_dir = Some(ver_path);
+		self.java_exec = vanilla.java_exec;
 	}
 
 	fn launch(&self, ctx: McLaunchCtx) {
@@ -313,87 +274,7 @@ impl<'a> McLoader<'a> for schema::Quilt {
 			std::process::exit(-1);
 		};
 
-		println!("Launching minecraft client...");
-		dbg_dev!(&self.main_class);
-		let game_dir = util::resolve_game_dir(ctx.dirs, ver_dir.into(), ctx.conf);
-		let _ = std::fs::create_dir_all(&game_dir);
-
-		let mut classpath: String = "".to_owned();
-		let libs = util::list_files_recursively(&ver_dir.join("libs"));
-		let libs = libs
-			.iter()
-			.filter(|p| matches!(p.extension().and_then(|e| e.to_str()), Some("jar" | "zip")));
-		let sep = if cfg!(target_os = "windows") {
-			';'
-		} else {
-			':'
-		};
-
-		for lib in libs {
-			classpath.push_str(lib.to_str().unwrap());
-			classpath.push(sep);
-		}
-
-		classpath.push_str(ver_dir.join("inter.jar").to_str().unwrap());
-		classpath.push(sep);
-		classpath.push_str(ver_dir.join("client.jar").to_str().unwrap());
-		classpath.push(sep);
-		classpath.push_str(ver_dir.join("fabric.jar").to_str().unwrap());
-
-		let mut cmd: Vec<String> = vec![];
-		if cfg!(target_os = "macos") {
-			cmd.push("-XstartOnFirstThread".to_owned());
-		}
-		cmd.push("-cp".to_owned());
-		cmd.push(classpath);
-		cmd.push(self.main_class.clone());
-		cmd.push("--gameDir".to_string());
-		cmd.push(game_dir.to_string_lossy().to_string());
-
-		cmd.push("--assetsDir".to_string());
-		let assets_dir = dbg_dev!(
-			ver_dir
-				.parent()
-				.unwrap()
-				.parent()
-				.unwrap()
-				.join("assets")
-				.to_str()
-				.unwrap()
-				.to_string()
-		);
-		cmd.push(assets_dir);
-		cmd.push("--assetIndex".to_string());
-		let ver = ver_dir
-			.file_name()
-			.unwrap()
-			.to_str()
-			.unwrap()
-			.replace("fabric-", "")
-			.replace("quilt-", "");
-		cmd.push(ver);
-		cmd.push("--uuid".to_string());
-		cmd.push(Uuid::new_v4().to_string());
-
-		cmd.push("--username".to_string());
-		cmd.push(ctx.username);
-
-		let mut process = Command::new("java")
-			.current_dir(game_dir)
-			.args(&cmd)
-			.stdout(Stdio::piped())
-			.spawn()
-			.expect("Failed to run Minecraft");
-
-		let stdout = process.stdout.take().expect("Failed to take stdout");
-		let reader = BufReader::new(stdout);
-		for line in reader.lines() {
-			let line = line.expect("Failed to read stdout line");
-			println!("{}", line);
-		}
-
-		let status = process.wait().expect("Failed to wait for child");
-		println!("Exited with {}", status);
+		fabric_like::launch(ver_dir, &self.main_class, &self.java_exec, ctx);
 	}
 
 	fn game_versions() -> String {

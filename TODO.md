@@ -1,4 +1,4 @@
-- [ ] FINISH java installation managemnt
+- [x] FINISH java installation management
 - [x] refactor so its actually maintainable
 - [x] .mrpack support
 - [ ] modrinth search request pagination
