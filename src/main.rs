@@ -9,16 +9,24 @@ mod modrinth;
 mod util;
 mod version;
 
-mod babric;
+/// fabric-like
+mod fabric_like;
 mod fabric;
+mod babric;
 mod labric;
-mod liteloader;
-mod mrpack;
 mod ornithe;
 mod quilt;
+
+/// uh idk
+mod liteloader;
 mod rift;
 mod risugami;
+
+/// vanilla
 mod vanilla;
+
+/// other
+mod mrpack;
 
 use clap::Parser;
 use cli_table::{Cell as _, Table};

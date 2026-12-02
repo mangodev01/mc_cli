@@ -562,16 +562,14 @@ impl<'a> McLoader<'a> for Vanilla {
 		let mut cmd: Vec<String> = vec![];
 		cmd.extend(jvm_args_resolved);
 
-		if ctx.launchwrapper {
-			let main = if self.main_class.is_empty() {
-				"org.mcphackers.launchwrapper.Launch".to_owned()
-			} else {
-				self.main_class.clone()
-			};
-			cmd.push(main);
+		let main = if !self.main_class.is_empty() {
+			self.main_class.clone()
+		} else if ctx.launchwrapper {
+			"org.mcphackers.launchwrapper.Launch".to_owned()
 		} else {
-			cmd.push(json.main_class.clone());
-		}
+			json.main_class.clone()
+		};
+		cmd.push(main);
 
 		cmd.extend(game_args_resolved);
 

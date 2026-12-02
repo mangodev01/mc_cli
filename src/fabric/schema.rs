@@ -5,6 +5,7 @@ use serde::Deserialize;
 pub struct Fabric {
 	pub ver_dir: Option<PathBuf>,
 	pub main_class: String,
+	pub java_exec: String,
 }
 
 impl Default for Fabric {
@@ -12,6 +13,7 @@ impl Default for Fabric {
 		Self {
 			ver_dir: None,
 			main_class: "".to_string(),
+			java_exec: "java".to_string(),
 		}
 	}
 }
