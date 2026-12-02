@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use clap::Parser;
 use indicatif::MultiProgress;
 
-use crate::{conf, modrinth, util::LauncherDirs};
+use crate::{conf, java, modrinth, util::LauncherDirs};
 
 #[derive(Parser, Debug)]
 #[clap(name = "mc_cli", version = env!("CARGO_PKG_VERSION"))]
@@ -125,59 +125,65 @@ pub enum Subcommand {
 	Rift(LoaderLaunchArgs),
 	Risugami(LoaderLaunchArgs),
 
-	#[command(about = "Install a modpack from an .mrpack")]
+	#[command(about = "install a modpack from an .mrpack")]
 	Install {
 		mrpack: PathBuf,
 	},
-	#[command(about = "Modrinth integration")]
+	#[command(about = "modrinth integration")]
 	#[clap(aliases = &["mr", "m"])]
 	Modrinth {
 		#[command(subcommand)]
 		cmd: modrinth::cli::ModrinthKindCmd,
 	},
-	#[command(about = "List versions")]
+	#[command(about = "list versions")]
 	#[clap(aliases = &["v"])]
 	Versions,
-	#[command(about = "Open directories or files with the preferred application")]
+	#[command(about = "open directories or files with the preferred application")]
 	#[clap(aliases = &["o", "op"])]
 	Open {
 		#[command(subcommand)]
 		target: OpenTarget,
 	},
+
+	#[command(about = "manage java installations")]
+	Java {
+		#[command(subcommand)]
+		action: java::JavaCommand,
+	},
 }
 
 #[derive(clap::Subcommand, Debug)]
 pub enum OpenTarget {
-	#[command(about = "Opens the game directory")]
+	#[command(about = "opens the game directory")]
 	Game,
-	#[command(about = "Opens the mods directory")]
+	#[command(about = "opens the mods directory")]
 	#[clap(alias = "mod")]
 	Mods,
-	#[command(about = "Opens the resource packs directory")]
+	#[command(about = "opens the resource packs directory")]
 	#[clap(alias = "rp")]
 	ResourcePacks,
-	#[command(about = "Opens the logs directory")]
+	#[command(about = "opens the logs directory")]
 	#[clap(alias = "log")]
 	Logs,
-	#[command(about = "Opens the saves directory")]
+	#[command(about = "opens the saves directory")]
 	#[clap(aliases = &["worlds", "levels"])]
 	Saves,
-	#[command(about = "Opens the downloads directory")]
+	#[command(about = "opens the downloads directory")]
 	Downloads,
-	#[command(about = "Opens the data directory")]
+	#[command(about = "opens the data directory")]
 	Data,
-	#[command(about = "Opens the config directory")]
+	#[command(about = "opens the config directory")]
 	#[clap(alias = "conf")]
 	Config,
-	#[command(about = "Opens the shader directory")]
+	#[command(about = "opens the shader directory")]
 	#[clap(alias = "shaders")]
 	Shader,
-	#[command(about = "Opens the versions directory")]
+	#[command(about = "opens the versions directory")]
 	#[clap(alias = "vers")]
 	Versions,
-	#[command(about = "Opens the java versions directory")]
+	#[command(about = "opens the java versions directory")]
 	Java,
-	#[command(about = "Opens options.txt")]
+	#[command(about = "opens options.txt")]
 	#[clap(aliases = &["options", "option", "opt", "opts"])]
 	McOptions,
 }

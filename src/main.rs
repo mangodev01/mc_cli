@@ -2,6 +2,7 @@ mod app;
 mod assets;
 mod conf;
 mod fs;
+mod java;
 mod maven;
 mod mem;
 mod modrinth;
@@ -178,6 +179,9 @@ async fn main() {
 			// Create table and print
 			let table = rows.table();
 			println!("{}", table.display().unwrap());
+		}
+		Subcommand::Java { action } => {
+			action.run(MultiProgress::new(), &conf, &dirs).await;
 		}
 	}
 }

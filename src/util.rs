@@ -154,7 +154,7 @@ impl LauncherDirs {
 			OpenTarget::Config => self.config_dir(),
 			OpenTarget::McOptions => self.options_txt(),
 			OpenTarget::Java => self.java_dir(),
-			OpenTarget::Versions => self.vers_dir()
+			OpenTarget::Versions => self.vers_dir(),
 		}
 	}
 }
