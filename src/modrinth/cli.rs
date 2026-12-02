@@ -41,35 +41,35 @@ pub enum ModrinthAction {
 
 #[derive(clap::Subcommand, Debug, Clone)]
 pub enum ModrinthKindCmd {
-	#[command(name = "mod", about = "Mods on Modrinth")]
+	#[command(name = "mod", about = "mods on modrinth")]
 	#[clap(alias = "m")]
 	Mod {
 		#[command(subcommand)]
 		action: ModrinthAction,
 	},
 
-	#[command(name = "resourcepack", about = "Resource packs on Modrinth")]
+	#[command(name = "resourcepack", about = "resource packs on modrinth")]
 	#[clap(alias = "rp")]
 	ResourcePack {
 		#[command(subcommand)]
 		action: ModrinthAction,
 	},
 
-	#[command(name = "datapack", about = "Data packs on Modrinth")]
+	#[command(name = "datapack", about = "data packs on modrinth")]
 	#[clap(alias = "dp")]
 	DataPack {
 		#[command(subcommand)]
 		action: ModrinthAction,
 	},
 
-	#[command(name = "shader", about = "Shaders on Modrinth")]
+	#[command(name = "shader", about = "shaders on modrinth")]
 	#[clap(alias = "s")]
 	Shader {
 		#[command(subcommand)]
 		action: ModrinthAction,
 	},
 
-	#[command(name = "modpack", about = "Modpacks on Modrinth")]
+	#[command(name = "modpack", about = "modpacks on modrinth")]
 	#[clap(alias = "mp")]
 	Modpack {
 		#[command(subcommand)]

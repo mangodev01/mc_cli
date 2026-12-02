@@ -1,4 +1,4 @@
-use crate::fs;
+use crate::{fs, java};
 use color_print::ceprintln;
 use jars::JarOptionBuilder;
 use std::{
@@ -15,10 +15,7 @@ use crate::{
 	app::{McCtx, McLaunchCtx, McLoader},
 	assets::AssetIndexJson,
 	mem, util,
-	vanilla::schema::{
-		ActualVanillaJavaVersionManifest, Vanilla, VanillaAllJavaVersions, VanillaJavaVersionEntry,
-		VanillaVersionJson,
-	},
+	vanilla::schema::{Vanilla, VanillaVersionJson},
 };
 
 pub mod schema;
@@ -180,160 +177,6 @@ impl<'a> Vanilla {
 
 		// Wait for all downloads to complete
 		futures_util::future::join_all(download_tasks).await;
-	}
-
-	/// fetch java, returns the JAVA_HOME of the installed java runtime
-	pub async fn fetch_java(
-		&self,
-		ctx: McCtx<'a>,
-		version_json: VanillaVersionJson,
-	) -> Option<PathBuf> {
-		let all_txt = match util::download_text_no_save_async(
-			ctx.mp,
-			schema::JAVA_RUNTIME_INDEX_URL,
-			"downloaded java runtime index json".to_string(),
-		)
-		.await
-		{
-			Ok(txt) => txt,
-			Err(e) => {
-				ceprintln!("<r>failed to download java runtime index json: {}</>", e);
-				return None;
-			}
-		};
-
-		let mut all_de = serde_json::Deserializer::from_str(&all_txt);
-		let all_res = serde_path_to_error::deserialize::<_, VanillaAllJavaVersions>(&mut all_de);
-		let all = match all_res {
-			Ok(val) => val,
-			Err(err) => panic!("err: {:#?}", err),
-		};
-
-		if let Some(vers) = all.platform()
-			&& let Some(ver) = vers.get(version_json.java_version)
-		{
-			println!(
-				"installing java {} from {}",
-				ver.version.name, ver.manifest.url
-			);
-
-			let java_dir = ctx.dirs.java_dir().join(ver.version.name.clone());
-
-			// skip download if already present
-			if java_dir.is_dir() {
-				println!(
-					"java {} is already installed, using that one...",
-					ver.version.name
-				);
-				return Some(java_dir);
-			}
-
-			tokio::fs::create_dir_all(&java_dir)
-				.await
-				.unwrap_or_default();
-
-			let mut links: Vec<(PathBuf, PathBuf)> = vec![];
-
-			let manifest = match util::download_text_no_save_async(
-				ctx.mp,
-				&ver.manifest.url,
-				"downloading java version manifest".to_string(),
-			)
-			.await
-			{
-				Ok(manifest) => manifest,
-				Err(e) => {
-					ceprintln!(
-						"<r>failed to download vanilla java version manifest: {}</>",
-						e
-					);
-					return None;
-				}
-			};
-
-			if ctx.conf.downloads.verify_hashes
-				&& !fs::verify_sha1_txt(&manifest, &ver.manifest.sha1)
-			{
-				ceprintln!(
-					"<y>java version manifest didn't match hash {}, using system java...</>",
-					ver.manifest.sha1
-				);
-				return None;
-			}
-
-			let mut manifest_de = serde_json::Deserializer::from_str(&manifest);
-			let manifest_res = serde_path_to_error::deserialize::<
-				_,
-				ActualVanillaJavaVersionManifest,
-			>(&mut manifest_de);
-			let manifest = match manifest_res {
-				Ok(val) => val,
-				Err(err) => panic!("err: {:#?}", err),
-			};
-
-			for (ref path, entry) in manifest.files {
-				let dest = java_dir.join(path);
-
-				if let VanillaJavaVersionEntry::File {
-					downloads,
-					executable,
-				} = entry
-				{
-					let url = downloads.raw.url;
-
-					tokio::fs::create_dir_all(dest.parent().unwrap())
-						.await
-						.unwrap_or_default();
-
-					util::download_async(
-						&ctx.mp,
-						&url,
-						&dest,
-						format!("downloading $JAVA_HOME/{}", path),
-					)
-					.await
-					.expect(&format!("failed to download $JAVA_HOME/{}", path));
-
-					let sha1 = downloads.raw.sha1;
-
-					if ctx.conf.downloads.verify_hashes && !fs::verify_sha1(&dest, &sha1).await {
-						ceprintln!(
-							"<y>file {} didn't match hash {}, using system java...</>",
-							dest.to_string_lossy(),
-							sha1
-						);
-						return None;
-					}
-
-					if executable && let Err(e) = fs::chmod_plus_x(&dest).await {
-						ceprintln!(
-							"<y>failed to change permissions for file {}: {}</>",
-							dest.to_string_lossy(),
-							e
-						);
-					}
-				} else if let VanillaJavaVersionEntry::Link { target } = entry {
-					links.push((dest.clone(), dest.join(target)));
-				}
-			}
-
-			for (dest, target) in links {
-				tokio::fs::create_dir_all(dest.parent().unwrap())
-					.await
-					.unwrap_or_default();
-
-				if let Err(e) = fs::symlink(target.clone(), dest.clone()) {
-					ceprintln!(
-						"<r>failed to link {} to {}: {}</>",
-						dest.to_string_lossy(),
-						target.to_string_lossy(),
-						e
-					);
-				}
-			}
-		}
-
-		None
 	}
 
 	pub async fn fetch_assets(&self, ctx: McCtx<'a>, version_json: VanillaVersionJson) {
@@ -521,7 +364,13 @@ impl<'a> McLoader<'a> for Vanilla {
 		}
 
 		if !ctx.conf.java.use_system {
-			let java_home = self.fetch_java(ctx.clone(), version_json.clone()).await;
+			let java_home = java::fetch_java(
+				ctx.conf.clone(),
+				ctx.mp,
+				&ctx.dirs,
+				&version_json.java_version,
+			)
+			.await;
 
 			if let Some(home) = java_home
 				&& !ctx.conf.java.use_system
