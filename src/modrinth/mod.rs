@@ -8,7 +8,6 @@ use std::{
 };
 
 use clap::ValueEnum;
-use color_print::cprintln;
 use indicatif::MultiProgress;
 
 use crate::{mrpack, util::LauncherDirs};
@@ -87,6 +86,24 @@ impl schema::File {
 	}
 }
 
+fn version_dir(
+	dirs: &LauncherDirs,
+	game_version: &String,
+	loader: Option<&cli::Loader>,
+) -> PathBuf {
+	let name = match loader {
+		Some(cli::Loader::Vanilla | cli::Loader::Iris | cli::Loader::Optifine | cli::Loader::Canvas)
+		| None => game_version.clone(),
+		Some(loader) => format!(
+			"{}-{}",
+			loader.to_possible_value().unwrap().get_name(),
+			game_version
+		),
+	};
+
+	dirs.vers_dir().join(name)
+}
+
 pub async fn install(
 	kind: &schema::ModrinthProjectType,
 	client: &Client,
@@ -95,6 +112,9 @@ pub async fn install(
 	game_version: &String,
 	loader: Option<cli::Loader>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+	let ver_dir = version_dir(&dirs, game_version, loader.as_ref());
+	let dirs = dirs.with_version_dir(ver_dir);
+
 	install_inner(
 		kind,
 		client,
@@ -139,6 +159,16 @@ async fn install_inner(
 		return Ok(());
 	}
 
+	if !dep_type.is_empty() {
+		if !res.game_versions.contains(game_version) {
+			return Ok(());
+		}
+
+		if let Some(ref loader) = loader && !res.loaders.contains(&loader.to_modrinth()) {
+			return Ok(());
+		}
+	}
+
 	res.game_versions
 		.contains(game_version)
 		.ok_or_else(|| format!("mod {} doesn't support game version {}", name, game_version))?;
@@ -154,30 +184,31 @@ async fn install_inner(
 		})?;
 	}
 
-	'label: for version in res.versions.iter().rev() {
-		cprintln!("<dim>trying version {}</>", version);
+	let mut query: Vec<(&str, String)> = vec![(
+		"game_versions",
+		serde_json::json!([game_version]).to_string(),
+	)];
 
-		let version_parsed = client
-			.get(schema::get_version_url(slug.clone(), version))
-			.send()
-			.await
-			.map_err(|x| format!("failed to send version request: {}", x))?
-			.json::<schema::Version>()
-			.await
-			.map_err(|x| format!("failed to parse version response: {}", x))?;
+	if let Some(ref loader) = loader {
+		query.push((
+			"loaders",
+			serde_json::json!([loader.to_modrinth()]).to_string(),
+		));
+	}
 
-		if !version_parsed.game_versions.contains(game_version) {
-			continue;
-		}
+	let versions = client
+		.get(schema::get_versions_url(slug.clone()))
+		.query(&query)
+		.send()
+		.await
+		.map_err(|x| format!("failed to send versions request: {}", x))?
+		.json::<Vec<schema::Version>>()
+		.await
+		.map_err(|x| format!("failed to parse versions response: {}", x))?;
 
-		if let Some(ref loader) = loader
-			&& !version_parsed.loaders.contains(&loader.to_modrinth())
-		{
-			continue;
-		}
-
+	'label: for version in versions {
 		// TODO: let user choose what version to download
-		if let Some(file) = version_parsed.files.into_iter().next() {
+		if let Some(file) = version.files.iter().next() {
 			if inquire::prompt_confirmation(if !dep_type.is_empty() {
 				format!(
 					"are you sure you wanna download file '{}' from '{}' ({} dependency)?",
@@ -201,14 +232,15 @@ async fn install_inner(
 					mrpack::install(dirs.clone(), MultiProgress::new(), download_path).await;
 				}
 
-				for dep in version_parsed.dependencies {
+				for dep in &version.dependencies {
 					if dep.dependency_type == "incompatible" {
 						continue;
 					}
 
-					let Some(dep_id) = dep.project_id else {
+					let Some(ref dep_id) = dep.project_id else {
 						continue;
 					};
+
 
 					Box::pin(install_inner(
 						kind,
@@ -217,7 +249,7 @@ async fn install_inner(
 						&dep_id,
 						game_version,
 						loader.clone(),
-						dep.dependency_type,
+						dep.dependency_type.clone(),
 						visited.clone(),
 					))
 					.await?;

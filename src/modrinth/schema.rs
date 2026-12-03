@@ -6,10 +6,10 @@ use serde::{Deserialize, Serialize};
 pub const SEARCH_ENDPOINT: &str = "https://api.modrinth.com/v2/search";
 pub const GET_ENDPOINT: &str = "https://api.modrinth.com/v2/project/";
 
-pub fn get_version_url(slug: String, version: &String) -> String {
+pub fn get_versions_url(slug: String) -> String {
 	format!(
-		"https://api.modrinth.com/v2/project/{}/version/{}",
-		slug, version
+		"https://api.modrinth.com/v2/project/{}/version",
+		slug
 	)
 }
 

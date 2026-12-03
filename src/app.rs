@@ -152,32 +152,129 @@ pub enum Subcommand {
 	},
 }
 
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstanceLoader {
+	Vanilla,
+	Fabric,
+	Labric,
+	Babric,
+	Ornithe,
+	Quilt,
+	Liteloader,
+	Rift,
+	Risugami,
+}
+
+impl InstanceLoader {
+	pub fn dir_prefix(self) -> Option<&'static str> {
+		match self {
+			Self::Vanilla => None,
+			Self::Fabric => Some("fabric"),
+			Self::Labric => Some("labric"),
+			Self::Babric => Some("babric"),
+			Self::Ornithe => Some("ornithe"),
+			Self::Quilt => Some("quilt"),
+			Self::Liteloader => Some("liteloader"),
+			Self::Rift => Some("rift"),
+			Self::Risugami => Some("risugami"),
+		}
+	}
+
+	pub fn version_dir_name(self, game_version: &str) -> String {
+		match self.dir_prefix() {
+			Some(prefix) => format!("{}-{}", prefix, game_version),
+			None => game_version.to_string(),
+		}
+	}
+}
+
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModLoader {
+	Fabric,
+	Labric,
+	Babric,
+	Ornithe,
+	Quilt,
+	Liteloader,
+	Rift,
+	Risugami,
+}
+
+impl ModLoader {
+	pub fn dir_prefix(self) -> &'static str {
+		match self {
+			Self::Fabric => "fabric",
+			Self::Labric => "labric",
+			Self::Babric => "babric",
+			Self::Ornithe => "ornithe",
+			Self::Quilt => "quilt",
+			Self::Liteloader => "liteloader",
+			Self::Rift => "rift",
+			Self::Risugami => "risugami",
+		}
+	}
+
+	pub fn version_dir_name(self, game_version: &str) -> String {
+		format!("{}-{}", self.dir_prefix(), game_version)
+	}
+}
+
+#[derive(clap::Args, Debug, Clone)]
+pub struct InstanceArgs {
+	#[clap(value_name = "LOADER")]
+	pub loader: InstanceLoader,
+
+	#[clap(value_name = "GAME_VERSION")]
+	pub game_version: String,
+}
+
+impl InstanceArgs {
+	pub fn version_dir_name(&self) -> String {
+		self.loader.version_dir_name(&self.game_version)
+	}
+}
+
+#[derive(clap::Args, Debug, Clone)]
+pub struct ModArgs {
+	#[clap(value_name = "LOADER")]
+	pub loader: ModLoader,
+
+	#[clap(value_name = "GAME_VERSION")]
+	pub game_version: String,
+}
+
+impl ModArgs {
+	pub fn version_dir_name(&self) -> String {
+		self.loader.version_dir_name(&self.game_version)
+	}
+}
+
 #[derive(clap::Subcommand, Debug)]
 pub enum OpenTarget {
 	#[command(about = "opens the game directory")]
-	Game,
+	Game(InstanceArgs),
 	#[command(about = "opens the mods directory")]
 	#[clap(alias = "mod")]
-	Mods,
+	Mods(ModArgs),
 	#[command(about = "opens the resource packs directory")]
 	#[clap(alias = "rp")]
-	ResourcePacks,
+	ResourcePacks(InstanceArgs),
 	#[command(about = "opens the logs directory")]
 	#[clap(alias = "log")]
-	Logs,
+	Logs(InstanceArgs),
 	#[command(about = "opens the saves directory")]
 	#[clap(aliases = &["worlds", "levels"])]
-	Saves,
+	Saves(InstanceArgs),
 	#[command(about = "opens the downloads directory")]
-	Downloads,
+	Downloads(InstanceArgs),
 	#[command(about = "opens the data directory")]
-	Data,
+	Data(InstanceArgs),
 	#[command(about = "opens the config directory")]
 	#[clap(alias = "conf")]
-	Config,
+	Config(InstanceArgs),
 	#[command(about = "opens the shader directory")]
 	#[clap(alias = "shaders")]
-	Shader,
+	Shader(InstanceArgs),
 	#[command(about = "opens the versions directory")]
 	#[clap(alias = "vers")]
 	Versions,
@@ -185,7 +282,58 @@ pub enum OpenTarget {
 	Java,
 	#[command(about = "opens options.txt")]
 	#[clap(aliases = &["options", "option", "opt", "opts"])]
+	McOptions(InstanceArgs),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenTargetKind {
+	Game,
+	Mods,
+	ResourcePacks,
+	Logs,
+	Saves,
+	Downloads,
+	Data,
+	Config,
+	Shader,
+	Versions,
+	Java,
 	McOptions,
+}
+
+impl OpenTarget {
+	pub fn kind(&self) -> OpenTargetKind {
+		match self {
+			Self::Game(_) => OpenTargetKind::Game,
+			Self::Mods(_) => OpenTargetKind::Mods,
+			Self::ResourcePacks(_) => OpenTargetKind::ResourcePacks,
+			Self::Logs(_) => OpenTargetKind::Logs,
+			Self::Saves(_) => OpenTargetKind::Saves,
+			Self::Downloads(_) => OpenTargetKind::Downloads,
+			Self::Data(_) => OpenTargetKind::Data,
+			Self::Config(_) => OpenTargetKind::Config,
+			Self::Shader(_) => OpenTargetKind::Shader,
+			Self::Versions => OpenTargetKind::Versions,
+			Self::Java => OpenTargetKind::Java,
+			Self::McOptions(_) => OpenTargetKind::McOptions,
+		}
+	}
+
+	pub fn version_dir_name(&self) -> Option<String> {
+		match self {
+			Self::Game(args)
+			| Self::ResourcePacks(args)
+			| Self::Logs(args)
+			| Self::Saves(args)
+			| Self::Downloads(args)
+			| Self::Data(args)
+			| Self::Config(args)
+			| Self::Shader(args)
+			| Self::McOptions(args) => Some(args.version_dir_name()),
+			Self::Mods(args) => Some(args.version_dir_name()),
+			Self::Versions | Self::Java => None,
+		}
+	}
 }
 
 #[derive(Debug, Clone)]

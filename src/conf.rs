@@ -33,7 +33,7 @@ impl Default for JavaConf {
 	}
 }
 
-#[derive(Deserialize, Serialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GameDirMode {
 	/// use the same game directory for all versions (default)
 	Shared,
