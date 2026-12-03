@@ -259,7 +259,6 @@ impl ModrinthCmd {
 					slug,
 					game_version,
 					loader.clone(),
-					"".to_string(),
 				)
 				.await?;
 			}

@@ -62,12 +62,12 @@ impl<'a> McLoader<'a> for Risugami {
 		let versions_json_text = util::download_text_no_save_async(
 			ctx.mp,
 			RISUGAMI_VERSIONS,
-			"Downloaded risugami versions json".to_owned(),
+			"downloaded risugami versions json".to_owned(),
 		)
 		.await
-		.expect("Failed to download risugami versions json");
+		.expect("failed to download risugami versions json");
 		let versions_json: McArchiveMod =
-			serde_json::from_str(&versions_json_text).expect("Failed to parse risugami versions");
+			serde_json::from_str(&versions_json_text).expect("failed to parse risugami versions");
 		let versions = versions_json.mod_versions;
 
 		let version = match ctx.opt_version {
@@ -97,10 +97,10 @@ impl<'a> McLoader<'a> for Risugami {
 		let modloader_archive = util::download_no_save_async(
 			ctx.mp,
 			&modloader_archive_url,
-			"Downloaded risugami.zip".to_owned(),
+			"downloaded risugami.zip".to_owned(),
 		)
 		.await
-		.expect("Failed to download risugami.zip");
+		.expect("failed to download risugami.zip");
 
 		let temp = std::env::temp_dir();
 		let modloader_archive_extract_path = temp.join("modloader");
@@ -205,9 +205,9 @@ impl<'a> McLoader<'a> for Risugami {
 		};
 
 		let text = std::fs::read_to_string(ver_dir.join("version.json"))
-			.expect("Failed to read version.json");
+			.expect("failed to read version.json");
 		let json: VanillaVersionJson =
-			serde_json::from_str(&text).expect("Failed to parse version json");
+			serde_json::from_str(&text).expect("failed to parse version json");
 
 		Vanilla::new(Some(json), Some(ver_dir.clone()), String::new(), false).launch(ctx);
 	}

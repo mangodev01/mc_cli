@@ -1,6 +1,7 @@
 - [x] FINISH java installation management
 - [x] refactor so its actually maintainable
 - [x] .mrpack support
+- [ ] multithreaded java install
 - [ ] modrinth search request pagination
 - [ ] bmclapi support
 - [ ] MODRINTH FACETSSSSS
