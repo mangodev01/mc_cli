@@ -38,6 +38,9 @@ pub enum ModrinthAction {
 		version: String,
 
 		loader: Option<Loader>,
+
+		#[arg(short, long)]
+		yes: bool
 	},
 }
 
@@ -253,14 +256,16 @@ impl ModrinthCmd {
 				slug,
 				version: game_version,
 				loader,
+				yes
 			} => {
 				super::install(
 					&self.kind,
-					&client,
+					client,
 					dirs,
 					slug,
 					game_version,
 					loader.clone(),
+					*yes
 				)
 				.await?;
 			}

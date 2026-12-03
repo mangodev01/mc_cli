@@ -20,17 +20,11 @@ pub struct GameConf {
 	pub game_dir_mode: GameDirMode,
 }
 
-#[derive(Deserialize, Serialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone, Default)]
 #[serde(default)]
 pub struct JavaConf {
 	/// whether or not to use the jre in your $PATH (default: false)
 	pub use_system: bool,
-}
-
-impl Default for JavaConf {
-	fn default() -> Self {
-		Self { use_system: false }
-	}
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]

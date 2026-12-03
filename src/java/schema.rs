@@ -83,10 +83,10 @@ impl Display for JavaComponent {
     }
 }
 
-impl ToString for JavaVersion {
-	fn to_string(&self) -> String {
-		format!("{}-{}", self.component, self.major_version)
-	}
+impl Display for JavaVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		write!(f, "{}-{}", self.component, self.major_version)
+    }
 }
 
 impl VanillaPlatformJavaVersions {

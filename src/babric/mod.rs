@@ -82,15 +82,11 @@ impl<'a> McLoader<'a> for Babric {
 
 		vanilla.install(ctx.clone()).await;
 
-		let parsed_json = fabric_like::down(
+		let parsed_json = fabric_like::down::<Babric>(
 			ctx.mp,
 			loader,
 			&ver,
-			ver_path.clone(),
-			Babric::intermediary_versions(),
-			Babric::maven(),
-			Fabric::maven(),
-			Babric::id()
+			ver_path.clone()
 		).await;
 
 		let _ = fs::remove_dir_all(ver_path.join("libs").join("META-INF"));
@@ -127,7 +123,11 @@ impl<'a> McLoader<'a> for Babric {
 		"https://meta.babric.glass-launcher.net/v2/versions/intermediary".to_string()
 	}
 
-	fn maven() -> String {
+	fn intermediary_maven() -> String {
 		"https://maven.glass-launcher.net/babric/".to_string()
+	}
+
+	fn maven() -> String {
+		Fabric::maven()
 	}
 }

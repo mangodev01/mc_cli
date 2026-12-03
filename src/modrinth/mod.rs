@@ -111,6 +111,7 @@ pub async fn install(
 	slug: &String,
 	game_version: &String,
 	loader: Option<cli::Loader>,
+	yes: bool
 ) -> Result<(), Box<dyn std::error::Error>> {
 	let ver_dir = version_dir(&dirs, game_version, loader.as_ref());
 	let dirs = dirs.with_version_dir(ver_dir);
@@ -124,10 +125,12 @@ pub async fn install(
 		loader,
 		String::new(),
 		Arc::new(Mutex::new(HashSet::new())),
+		yes
 	)
 	.await
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn install_inner(
 	kind: &schema::ModrinthProjectType,
 	client: &Client,
@@ -137,6 +140,7 @@ async fn install_inner(
 	loader: Option<cli::Loader>,
 	dep_type: String,
 	visited: Arc<Mutex<HashSet<String>>>,
+	yes: bool
 ) -> Result<(), Box<dyn std::error::Error>> {
 	if dep_type == "embedded" && matches!(kind, schema::ModrinthProjectType::Modpack) {
 		return Ok(());
@@ -208,20 +212,24 @@ async fn install_inner(
 
 	'label: for version in versions {
 		// TODO: let user choose what version to download
-		if let Some(file) = version.files.iter().next() {
-			if inquire::prompt_confirmation(if !dep_type.is_empty() {
-				format!(
-					"are you sure you wanna download file '{}' from '{}' ({} dependency)?",
-					file.filename, file.url, dep_type
-				)
+		if let Some(file) = version.files.first() {
+			let download = if !yes {
+				inquire::prompt_confirmation(if !dep_type.is_empty() {
+					format!(
+						"are you sure you wanna download file '{}' from '{}' ({} dependency)?",
+						file.filename, file.url, dep_type
+					)
+				} else {
+					format!(
+						"are you sure you wanna download file '{}' from '{}'?",
+						file.filename, file.url
+					)
+				}).is_ok_and(|x| x)
 			} else {
-				format!(
-					"are you sure you wanna download file '{}' from '{}'?",
-					file.filename, file.url
-				)
-			})
-			.is_ok_and(|x| x)
-			{
+				true
+			};
+
+			if download {
 				let dir = dirs.dir_for_modrinth(kind).ok_or("unimplemented")?;
 
 				let download_path = dir.join(file.filename.clone());
@@ -246,11 +254,12 @@ async fn install_inner(
 						kind,
 						client,
 						dirs.clone(),
-						&dep_id,
+						dep_id,
 						game_version,
 						loader.clone(),
 						dep.dependency_type.clone(),
 						visited.clone(),
+						yes
 					))
 					.await?;
 				}

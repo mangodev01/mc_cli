@@ -391,6 +391,10 @@ pub trait McLoader<'a> {
 		"".to_string()
 	}
 
+	fn intermediary_maven() -> String {
+		Self::maven()
+	}
+
 	fn maven() -> String {
 		"".to_string()
 	}

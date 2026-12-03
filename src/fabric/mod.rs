@@ -99,15 +99,11 @@ impl<'a> McLoader<'a> for schema::Fabric {
 
 		vanilla.install(ctx.clone()).await;
 
-		let parsed_json = fabric_like::down(
+		let parsed_json = fabric_like::down::<Fabric>(
 			ctx.mp,
 			loader,
 			&ver,
-			ver_path.clone(),
-			Fabric::intermediary_versions(),
-			Fabric::maven(),
-			Fabric::maven(),
-			Fabric::id()
+			ver_path.clone()
 		).await;
 
 		let _ = fs::remove_dir_all(ver_path.join("libs").join("META-INF"));
