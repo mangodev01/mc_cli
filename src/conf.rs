@@ -47,6 +47,9 @@ pub struct DownloadsConf {
 
 	/// whether to default to downloading the latest snapshot or the latest release (when the user doesn't specify a param) (default: true)
 	pub default_to_snapshot: bool,
+
+	/// maximum amount of concurrent downloads
+	pub max_concurrent_downloads: usize,
 }
 
 impl Default for GameConf {
@@ -62,6 +65,7 @@ impl Default for DownloadsConf {
 		Self {
 			verify_hashes: false,
 			default_to_snapshot: true,
+			max_concurrent_downloads: 8
 		}
 	}
 }
