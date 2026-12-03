@@ -16,7 +16,7 @@ use crate::{app::OpenTargetKind, conf, modrinth::schema::ModrinthProjectType};
 static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
 
 pub fn client() -> &'static reqwest::Client {
-	CLIENT.get_or_init(|| reqwest::Client::new())
+	CLIENT.get_or_init(reqwest::Client::new)
 }
 
 #[macro_export]

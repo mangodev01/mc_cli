@@ -93,11 +93,10 @@ impl<'a> Vanilla {
 					.await
 					.expect("failed to download library");
 
-					if ctx.conf.downloads.verify_hashes {
-						if !fs::verify_sha1(&download_path, &sha1).await {
-							ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
-							std::process::exit(-1);
-						}
+					if ctx.conf.downloads.verify_hashes
+						&& !fs::verify_sha1(&download_path, &sha1).await {
+						ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
+						std::process::exit(-1);
 					}
 
 					file
@@ -132,11 +131,10 @@ impl<'a> Vanilla {
 						.await
 						.expect("failed to download classifier lib");
 
-						if ctx.conf.downloads.verify_hashes {
-							if !fs::verify_sha1(&download_path, &sha1).await {
-								ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
-								std::process::exit(-1);
-							}
+						if ctx.conf.downloads.verify_hashes
+							&& !fs::verify_sha1(&download_path, &sha1).await {
+							ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
+							std::process::exit(-1);
 						}
 
 						if let Some(extract_info) = extract {

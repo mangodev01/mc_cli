@@ -54,7 +54,7 @@ impl<'a> McLoader<'a> for schema::Quilt {
 		let (loader_version, loader_build) = (loader.version.as_str(), loader.build);
 
 		if !mem::is_valid(ctx.limit.clone()) {
-			eprintln!("Invalid memory limit");
+			eprintln!("invalid memory limit");
 			std::process::exit(-1);
 		}
 
@@ -90,15 +90,11 @@ impl<'a> McLoader<'a> for schema::Quilt {
 		vanilla.install(ctx.clone()).await;
 
 		// TODO: make it an option
-		let parsed_json = fabric_like::down(
+		let parsed_json = fabric_like::down::<Quilt>(
 			ctx.mp,
 			loader,
 			&ver,
-			ver_path.clone(),
-			Quilt::intermediary_versions(),
-			Fabric::maven(),
-			format!("{}repository/release/", Quilt::maven()),
-			Quilt::id()
+			ver_path.clone()
 		).await;
 
 		let _ = std::fs::remove_dir_all(ver_path.join("libs").join("META-INF"));
@@ -172,7 +168,11 @@ impl<'a> McLoader<'a> for schema::Quilt {
 		"https://meta.quiltmc.org/v3/versions/intermediary".to_string()
 	}
 
+	fn intermediary_maven() -> String {
+		Fabric::maven()
+	}
+
 	fn maven() -> String {
-		"https://maven.quiltmc.org/".to_string()
+		"https://maven.quiltmc.org/repository/release/".to_string()
 	}
 }

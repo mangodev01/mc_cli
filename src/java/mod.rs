@@ -60,14 +60,13 @@ async fn list_java(dirs: &LauncherDirs) {
 	while let Ok(Some(entry)) = rd.next_entry().await {
         let path = entry.path();
 
-        if path.join("bin").join("java").is_file() {
-            if let Some(java) = path.file_name()
+        if path.join("bin").join("java").is_file()
+            && let Some(java) = path.file_name()
                 .map(|n| n.to_string_lossy())
                 .and_then(|n| n.rsplit_once('-').map(|(c, v)| (c.to_owned(), v.to_owned()))) {
-                by_comp.entry(java.0)
-                    .or_default()
-                    .push(java.1);
-            }
+			by_comp.entry(java.0)
+				.or_default()
+				.push(java.1);
         }
 	}
 
@@ -102,7 +101,7 @@ async fn install_java(
 ) -> Option<PathBuf> {
 	println!(
 		"installing java {}",
-		java_version.to_string()
+		java_version
 	);
 
 	let java_dir = dirs.java_dir().join(java_version.to_string());
@@ -123,7 +122,7 @@ async fn install_java(
 	let mut links: Vec<(PathBuf, PathBuf)> = vec![];
 
 	let manifest = match util::download_text_no_save_async(
-		&mp,
+		mp,
 		&ver.manifest.url,
 		"downloading java version manifest".to_string(),
 	)
@@ -174,7 +173,7 @@ async fn install_java(
 				.unwrap_or_default();
 
 			util::download_async(
-				&mp,
+				mp,
 				&url,
 				&dest,
 				format!("downloading $JAVA_HOME/{}", path),

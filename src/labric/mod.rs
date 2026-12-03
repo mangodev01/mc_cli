@@ -87,15 +87,11 @@ impl<'a> McLoader<'a> for Labric {
 
 		vanilla.install(ctx.clone()).await;
 
-		let parsed_json = fabric_like::down(
+		let parsed_json = fabric_like::down::<Labric>(
 			ctx.mp,
 			loader,
 			&ver,
-			ver_path.clone(),
-			Labric::intermediary_versions(),
-			Labric::maven(),
-			Fabric::maven(),
-			Labric::id()
+			ver_path.clone()
 		).await;
 
 		let _ = fs::remove_dir_all(ver_path.join("libs").join("META-INF"));
@@ -169,7 +165,11 @@ impl<'a> McLoader<'a> for Labric {
 		"https://meta.legacyfabric.net/v2/versions/intermediary".to_string()
 	}
 
-	fn maven() -> String {
+	fn intermediary_maven() -> String {
 		"https://repo.legacyfabric.net/legacyfabric/".to_string()
+	}
+
+	fn maven() -> String {
+		Fabric::maven()
 	}
 }

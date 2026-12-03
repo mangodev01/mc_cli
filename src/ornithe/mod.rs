@@ -84,15 +84,11 @@ impl<'a> McLoader<'a> for Ornithe {
 
 		vanilla.install(ctx.clone()).await;
 
-		let parsed_json = fabric_like::down(
+		let parsed_json = fabric_like::down::<Ornithe>(
 			ctx.mp,
 			loader,
 			&ver,
-			ver_path.clone(),
-			Ornithe::intermediary_versions(),
-			format!("{}releases/", Ornithe::maven()),
-			Fabric::maven(),
-			Ornithe::id()
+			ver_path.clone()
 		).await;
 
 		let _ = fs::remove_dir_all(ver_path.join("libs").join("META-INF"));
@@ -166,7 +162,11 @@ impl<'a> McLoader<'a> for Ornithe {
 		"https://meta.ornithemc.net/v3/versions/gen2/intermediary".to_string()
 	}
 
+	fn intermediary_maven() -> String {
+		"https://maven.ornithemc.net/releases/".to_string()
+	}
+
 	fn maven() -> String {
-		"https://maven.ornithemc.net/".to_string()
+		Fabric::maven()
 	}
 }

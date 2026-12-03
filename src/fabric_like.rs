@@ -2,24 +2,20 @@ use std::path::{Path, PathBuf};
 
 use indicatif::MultiProgress;
 
-use crate::{app::{McLaunchCtx, McLoader as _}, dbg_dev, fabric::schema::{FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion}, util, vanilla::schema::{Vanilla, VanillaVersionJson}, version};
+use crate::{app::{McLaunchCtx, McLoader}, dbg_dev, fabric::schema::{FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion}, util, vanilla::schema::{Vanilla, VanillaVersionJson}, version};
 
-pub async fn down(
+pub async fn down<T: for<'a> McLoader<'a>>(
 	mp: &MultiProgress,
 	loader: &FabricLoaderVersion,
 	version: &FabricVersion,
 	ver: PathBuf,
-	intermediary_versions: String,
-	intermediary_maven: String,
-    maven: String,
-	id: String
 ) -> FabricLoaderJSON {
-	intermediary(mp, version, ver.clone(), intermediary_versions, intermediary_maven).await;
+	intermediary(mp, version, ver.clone(), T::intermediary_versions(), T::intermediary_maven()).await;
 
 	let loader_jar_url = format!(
 		"{}{}",
-        maven,
-		loader.jar_path(id.clone())
+        T::maven(),
+		loader.jar_path(T::id())
 	);
 
 	let jar_path = ver.join("fabric.jar");
@@ -38,8 +34,8 @@ pub async fn down(
 
 	let loader_json_url = format!(
 		"{}{}",
-        maven,
-		loader.json_path(id)
+        T::maven(),
+		loader.json_path(T::id())
 	);
 	dbg_dev!(&loader_json_url);
 
