@@ -5,6 +5,8 @@ use crate::util::LauncherDirs;
 
 use super::schema;
 
+use crate::util;
+
 #[derive(Debug, Clone)]
 pub struct ModrinthCmd {
 	pub kind: schema::ModrinthProjectType,
@@ -185,7 +187,7 @@ impl VersionSpec {
 
 impl ModrinthCmd {
 	pub async fn handle(&self, dirs: LauncherDirs) -> Result<(), Box<dyn std::error::Error>> {
-		let client = reqwest::Client::new();
+		let client = util::client();
 
 		match &self.action {
 			ModrinthAction::Search {

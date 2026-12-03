@@ -11,7 +11,7 @@ use crate::fs;
 use futures_util::StreamExt as _;
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 
-use crate::{app::OpenTarget, conf, modrinth::schema::ModrinthProjectType};
+use crate::{app::OpenTargetKind, conf, modrinth::schema::ModrinthProjectType};
 
 static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
 
@@ -40,6 +40,8 @@ pub struct LauncherDirs {
 	pub config_dir: PathBuf,
 	pub root_dir: PathBuf,
 	pub temp_dir: PathBuf,
+	game_dir_mode: conf::GameDirMode,
+	version_dir: Option<PathBuf>,
 }
 
 impl LauncherDirs {
@@ -55,7 +57,19 @@ impl LauncherDirs {
 			config_dir,
 			root_dir: launcher_dir.to_path_buf(),
 			temp_dir,
+			game_dir_mode: conf::GameDirMode::Shared,
+			version_dir: None,
 		}
+	}
+
+	pub fn with_game_dir_mode(mut self, mode: conf::GameDirMode) -> Self {
+		self.game_dir_mode = mode;
+		self
+	}
+
+	pub fn with_version_dir(mut self, version_dir: PathBuf) -> Self {
+		self.version_dir = Some(version_dir);
+		self
 	}
 
 	fn get_or_create(&self, path: PathBuf) -> PathBuf {
@@ -68,7 +82,33 @@ impl LauncherDirs {
 	}
 
 	pub fn game_dir(&self) -> PathBuf {
-		self.get_or_create(self.root_dir.join("game"))
+		let game_dir = match self.game_dir_mode {
+			conf::GameDirMode::Shared => self.root_dir.join("game"),
+			conf::GameDirMode::Separate => self
+				.version_dir
+				.as_ref()
+				.map(|ver_dir| ver_dir.join("game"))
+				.unwrap_or_else(|| self.root_dir.join("game")),
+			conf::GameDirMode::SharedSaves => match self.version_dir.as_ref() {
+				Some(ver_dir) => {
+					let game_dir = ver_dir.join("game");
+					let shared_saves = self.root_dir.join("game").join("saves");
+					let version_saves = game_dir.join("saves");
+
+					let _ = std::fs::create_dir_all(&game_dir);
+					let _ = std::fs::create_dir_all(&shared_saves);
+
+					if !version_saves.exists() {
+						let _ = fs::symlink(&shared_saves, &version_saves);
+					}
+
+					game_dir
+				}
+				None => self.root_dir.join("game"),
+			},
+		};
+
+		self.get_or_create(game_dir)
 	}
 
 	pub fn root_dir(&self) -> PathBuf {
@@ -145,20 +185,20 @@ impl LauncherDirs {
 		}
 	}
 
-	pub fn dir_for_target(&self, target: OpenTarget) -> PathBuf {
+	pub fn dir_for_target(&self, target: OpenTargetKind) -> PathBuf {
 		match target {
-			OpenTarget::Game => self.game_dir(),
-			OpenTarget::Shader => self.shaders_dir(),
-			OpenTarget::Mods => self.mods_dir(),
-			OpenTarget::ResourcePacks => self.resourcepacks_dir(),
-			OpenTarget::Saves => self.saves_dir(),
-			OpenTarget::Logs => self.logs_dir(),
-			OpenTarget::Downloads => self.downloads_dir(),
-			OpenTarget::Data => self.data_dir(),
-			OpenTarget::Config => self.config_dir(),
-			OpenTarget::McOptions => self.options_txt(),
-			OpenTarget::Java => self.java_dir(),
-			OpenTarget::Versions => self.vers_dir(),
+			OpenTargetKind::Game => self.game_dir(),
+			OpenTargetKind::Shader => self.shaders_dir(),
+			OpenTargetKind::Mods => self.mods_dir(),
+			OpenTargetKind::ResourcePacks => self.resourcepacks_dir(),
+			OpenTargetKind::Saves => self.saves_dir(),
+			OpenTargetKind::Logs => self.logs_dir(),
+			OpenTargetKind::Downloads => self.downloads_dir(),
+			OpenTargetKind::Data => self.data_dir(),
+			OpenTargetKind::Config => self.config_dir(),
+			OpenTargetKind::McOptions => self.options_txt(),
+			OpenTargetKind::Java => self.java_dir(),
+			OpenTargetKind::Versions => self.vers_dir(),
 		}
 	}
 }
@@ -395,18 +435,9 @@ pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 }
 
 pub fn resolve_game_dir(dirs: LauncherDirs, ver_dir: PathBuf, conf: conf::Conf) -> PathBuf {
-	match conf.game.game_dir_mode {
-		conf::GameDirMode::Shared => dirs.game_dir(),
-		conf::GameDirMode::Separate => ver_dir.join("game"),
-		conf::GameDirMode::SharedSaves => {
-			let game_dir = ver_dir.join("game");
-
-			let _ = std::fs::create_dir_all(&game_dir);
-			let _ = fs::symlink(dirs.game_dir().join("saves"), game_dir.join("saves"));
-
-			game_dir
-		}
-	}
+	dirs.with_game_dir_mode(conf.game.game_dir_mode)
+		.with_version_dir(ver_dir)
+		.game_dir()
 }
 
 pub fn create_ver_dirs(ver: PathBuf) {

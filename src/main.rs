@@ -99,6 +99,8 @@ async fn main() {
 		}
 	};
 
+	let dirs = dirs.with_game_dir_mode(conf.game.game_dir_mode);
+
 	let app = app::App::parse();
 
 	match app.command {
@@ -144,7 +146,25 @@ async fn main() {
 			};
 		}
 
-		Subcommand::Open { target } => open::that(dirs.dir_for_target(target)).unwrap(),
+		Subcommand::Open { target } => {
+			let kind = target.kind();
+
+			let dirs = match target.version_dir_name() {
+				Some(name) => {
+					let ver_dir = dirs.vers_dir().join(&name);
+
+					if !ver_dir.is_dir() {
+						ceprintln!("<r>version not installed: {}</>", name);
+						std::process::exit(-1);
+					}
+
+					dirs.with_version_dir(ver_dir)
+				}
+				None => dirs,
+			};
+
+			open::that(dirs.dir_for_target(kind)).unwrap()
+		}
 		Subcommand::Versions => {
 			let path = dirs.vers_dir();
 
