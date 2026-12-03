@@ -20,8 +20,6 @@ use crate::{
 
 pub mod schema;
 
-const MAX_CONCURRENT_DOWNLOADS: i32 = 8;
-
 impl<'a> Vanilla {
 	pub fn new(
 		json: Option<VanillaVersionJson>,
@@ -44,7 +42,7 @@ impl<'a> Vanilla {
 		version_json: VanillaVersionJson,
 		libs: PathBuf,
 	) {
-		let lib_semaphore = Arc::new(Semaphore::new(MAX_CONCURRENT_DOWNLOADS as usize));
+		let lib_semaphore = Arc::new(Semaphore::new(ctx.conf.downloads.max_concurrent_downloads));
 
 		let mut download_tasks = Vec::new();
 
@@ -201,7 +199,7 @@ impl<'a> Vanilla {
 			serde_json::from_str(&asset_index).expect("failed to parse asset index json");
 		let assets = asset_index_json.objects;
 
-		let semaphore = Arc::new(Semaphore::new(MAX_CONCURRENT_DOWNLOADS as usize));
+		let semaphore = Arc::new(Semaphore::new(ctx.conf.downloads.max_concurrent_downloads));
 
 		let download_futures = assets
 			.iter()

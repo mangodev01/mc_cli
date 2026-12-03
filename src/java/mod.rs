@@ -88,7 +88,8 @@ async fn remove_java(
 ) {
 	let java_dir = dirs.java_dir().join(version.to_string());
 
-	tokio::fs::remove_dir_all(java_dir).await
+	tokio::fs::remove_dir_all(java_dir)
+		.await
 		.expect("failed to remove java runtime");
 }
 
