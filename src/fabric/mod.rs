@@ -1,15 +1,13 @@
 use crate::app::{McCtx, McLaunchCtx, McLoader};
-use indicatif::MultiProgress;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use crate::fabric_like;
 
-use crate::dbg_dev;
 use crate::fabric::schema::{
-	Fabric, FabricLoaderJSON, FabricLoaderVersion, FabricVersion,
+	Fabric, FabricLoaderVersion, FabricVersion,
 };
 use crate::vanilla::schema::Vanilla;
-use crate::{mem, util, version};
+use crate::{mem, util};
 
 pub mod schema;
 
@@ -29,123 +27,18 @@ pub fn get_ver(versions: Vec<FabricVersion>, version: String) -> FabricVersion {
 	ver.clone()
 }
 
-/// returns the full fabric loader JSON
-/// {loader} the loader version
-/// {version} the minecarft version
-/// {ver} the version dir
-pub async fn down(
-	mp: &MultiProgress,
-	loader: &FabricLoaderVersion,
-	version: &FabricVersion,
-	ver: PathBuf,
-) -> FabricLoaderJSON {
-	fabric_like::intermediary(mp, version, ver.clone(), Fabric::intermediary_versions(), Fabric::maven()).await;
-
-	let loader_jar_url = format!("{}{}", Fabric::maven(), loader.jar_path(Fabric::id()));
-
-	let jar_path = ver.join("fabric.jar");
-
-	if !jar_path.exists() {
-		println!("{:#?}", loader_jar_url);
-		let _ = util::download_async(
-			mp,
-			&loader_jar_url,
-			jar_path.as_path(),
-			"Downloaded fabric loader jar".to_string(),
-		)
-		.await
-		.expect("Failed to download fabric JAR");
-	}
-
-	let loader_json_url = format!("{}{}", Fabric::maven(), loader.json_path(Fabric::id()));
-
-	dbg_dev!(&loader_json_url);
-
-	let json_path = ver.join("fabric.json");
-
-	let loader_json = if !json_path.exists() {
-		util::download_text_async(
-			mp,
-			&loader_json_url,
-			json_path.as_path(),
-			"Downloaded fabric loader JSON".to_string(),
-		)
-		.await
-		.expect("Failed to download fabric loader JSON")
-	} else {
-		fs::read_to_string(json_path.as_path()).unwrap()
-	};
-
-	println!("{:#?}", loader_json);
-
-	let parsed_json: FabricLoaderJSON =
-		serde_json::from_str(&loader_json).expect("Failed to parse loader JSON");
-
-	for lib in &parsed_json.libraries.common {
-		let path_from_maven = version::maven_to_path(lib.name.clone());
-		let path = format!("{}{}", lib.url, path_from_maven);
-		let lib_path = ver.join("libs").join(path_from_maven.clone());
-		let _ = fs::create_dir_all(lib_path.clone().parent().unwrap());
-		let _ = util::download_async(
-			mp,
-			path.as_str(),
-			&lib_path,
-			"Downloaded common lib jar".to_owned(),
-		)
-		.await
-		.expect("Failed to download server lib jar");
-	}
-
-	println!("Downloaded common libs...");
-
-	for lib in &parsed_json.libraries.server {
-		let path_from_maven = version::maven_to_path(lib.name.clone());
-		let path = format!("{}{}", lib.url, path_from_maven);
-		let lib_path = ver.join("libs").join(path_from_maven.clone());
-		let _ = fs::create_dir_all(lib_path.clone().parent().unwrap());
-		let _ = util::download_async(
-			mp,
-			path.as_str(),
-			&lib_path,
-			"Downloaded server lib jar".to_owned(),
-		)
-		.await
-		.expect("Failed ot download server lib jar");
-	}
-
-	println!("Downloaded server libs...");
-
-	for lib in &parsed_json.libraries.client {
-		let path_from_maven = version::maven_to_path(lib.name.clone());
-		let path = format!("{}{}", lib.url, path_from_maven);
-		let lib_path = ver.join("libs").join(path_from_maven.clone());
-		let _ = fs::create_dir_all(lib_path.clone().parent().unwrap());
-		let _ = util::download_async(
-			mp,
-			path.as_str(),
-			&lib_path,
-			"Downloaded client lib jar".to_owned(),
-		)
-		.await
-		.expect("Failed to download client lib jar");
-	}
-	println!("Downloaded client libs...");
-
-	parsed_json
-}
-
 impl<'a> McLoader<'a> for schema::Fabric {
 	async fn install(&mut self, ctx: McCtx<'a>) {
 		let game_versions = util::download_text_no_save_async(
 			ctx.mp,
 			&Fabric::game_versions(),
-			"Downloaded fabric game versions json".to_string(),
+			"downloaded fabric game versions json".to_string(),
 		)
 		.await
-		.expect("Failed to download fabric game versions json");
+		.expect("failed to download fabric game versions json");
 
 		let versions: Vec<FabricVersion> = serde_json::from_str(game_versions.as_str())
-			.expect("Failed to parse fabric game versions JSON");
+			.expect("failed to parse fabric game versions JSON");
 		let ver = if let Some(version) = ctx.opt_version {
 			get_ver(versions, version)
 		} else {
@@ -155,10 +48,10 @@ impl<'a> McLoader<'a> for schema::Fabric {
 		let loader_versions_json =
 			util::download_text_no_save_async(ctx.mp, &Fabric::loader_versions(), "".to_string())
 				.await
-				.expect("Failed to download loader versions JSON");
+				.expect("failed to download loader versions JSON");
 
 		let loader_versions: Vec<FabricLoaderVersion> = serde_json::from_str(&loader_versions_json)
-			.expect("Failed to parse fabric loader versions JSON");
+			.expect("failed to parse fabric loader versions JSON");
 		let loader = if let Some(ref ver_str) = ctx.opt_loader_version {
 			&loader_versions
 				.into_iter()
@@ -176,7 +69,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 		}
 
 		if !mem::can_use(ctx.limit.clone()) {
-			eprintln!("Your memory limit is too big");
+			eprintln!("memory limit exceeds the max");
 			std::process::exit(-1);
 		}
 
@@ -206,17 +99,18 @@ impl<'a> McLoader<'a> for schema::Fabric {
 
 		vanilla.install(ctx.clone()).await;
 
-		let parsed_json = down(ctx.mp, loader, &ver, ver_path.clone()).await;
+		let parsed_json = fabric_like::down(
+			ctx.mp,
+			loader,
+			&ver,
+			ver_path.clone(),
+			Fabric::intermediary_versions(),
+			Fabric::maven(),
+			Fabric::maven(),
+			Fabric::id()
+		).await;
 
 		let _ = fs::remove_dir_all(ver_path.join("libs").join("META-INF"));
-		let _ = fs::remove_dir_all(
-			ver_path
-				.join("libs")
-				.join("org")
-				.join("ow2")
-				.join("asm")
-				.join("asm-all"),
-		);
 
 		let asm = ver_path
 			.join("libs")
@@ -225,7 +119,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 			.join("asm")
 			.join("asm");
 		let entries = fs::read_dir(&asm)
-			.expect("Failed to read lib dir")
+			.expect("failed to read lib dir")
 			.filter_map(|e| e.ok())
 			.filter(|e| e.file_type().map(|ft| ft.is_dir()).unwrap_or(false));
 

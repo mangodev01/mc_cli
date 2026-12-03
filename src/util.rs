@@ -71,12 +71,16 @@ impl LauncherDirs {
 		self.get_or_create(self.root_dir.join("game"))
 	}
 
+	pub fn root_dir(&self) -> PathBuf {
+		self.get_or_create(self.root_dir.clone())
+	}
+
 	pub fn mods_dir(&self) -> PathBuf {
 		self.get_or_create(self.game_dir().join("mods"))
 	}
 
 	pub fn vers_dir(&self) -> PathBuf {
-		self.get_or_create(self.game_dir().join("vers"))
+		self.get_or_create(self.root_dir().join("vers"))
 	}
 
 	pub fn resourcepacks_dir(&self) -> PathBuf {
@@ -340,13 +344,13 @@ pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Pa
 		}
 
 		let _ = std::fs::create_dir_all(dest.parent().unwrap());
-		match download_async(mp, url, &dest, "Downloaded launchwrapper jar".to_owned()).await {
+		match download_async(mp, url, &dest, "downloaded launchwrapper jar".to_owned()).await {
 			Ok(bytes) if !bytes.is_empty() => {
-				println!("Downloaded {}", path);
+				println!("downloaded {}", path);
 			}
 			_ => {
 				let _ = std::fs::remove_file(&dest);
-				eprintln!("Failed to download {}", path);
+				eprintln!("failed to download {}", path);
 			}
 		}
 	}
@@ -360,16 +364,16 @@ pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Pa
 			mp,
 			"https://libraries.minecraft.net/net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar",
 			&vanilla_lw,
-			"Downloaded vanilla launchwrapper 1.12".to_owned(),
+			"downloaded vanilla launchwrapper 1.12".to_owned(),
 		)
 		.await
 		{
 			Ok(bytes) if !bytes.is_empty() => {
-				println!("Downloaded net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar");
+				println!("downloaded net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar");
 			}
 			_ => {
 				let _ = std::fs::remove_file(&vanilla_lw);
-				eprintln!("Failed to download vanilla launchwrapper 1.12");
+				eprintln!("failed to download vanilla launchwrapper 1.12");
 			}
 		}
 	}

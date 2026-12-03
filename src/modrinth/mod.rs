@@ -1,9 +1,14 @@
 pub mod cli;
 pub mod schema;
 
-use std::path::PathBuf;
+use std::{
+	collections::HashSet,
+	path::PathBuf,
+	sync::{Arc, Mutex},
+};
 
 use clap::ValueEnum;
+use color_print::cprintln;
 use indicatif::MultiProgress;
 
 use crate::{mrpack, util::LauncherDirs};
@@ -89,7 +94,29 @@ pub async fn install(
 	slug: &String,
 	game_version: &String,
 	loader: Option<cli::Loader>,
+) -> Result<(), Box<dyn std::error::Error>> {
+	install_inner(
+		kind,
+		client,
+		dirs,
+		slug,
+		game_version,
+		loader,
+		String::new(),
+		Arc::new(Mutex::new(HashSet::new())),
+	)
+	.await
+}
+
+async fn install_inner(
+	kind: &schema::ModrinthProjectType,
+	client: &Client,
+	dirs: LauncherDirs,
+	slug: &String,
+	game_version: &String,
+	loader: Option<cli::Loader>,
 	dep_type: String,
+	visited: Arc<Mutex<HashSet<String>>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
 	if dep_type == "embedded" && matches!(kind, schema::ModrinthProjectType::Modpack) {
 		return Ok(());
@@ -106,7 +133,11 @@ pub async fn install(
 		.await
 		.expect("failed to parse get response");
 
-	let name = res.title.unwrap_or(res.id);
+	let name = res.title.clone().unwrap_or_else(|| res.id.clone());
+
+	if !visited.lock().unwrap().insert(res.id.clone()) {
+		return Ok(());
+	}
 
 	res.game_versions
 		.contains(game_version)
@@ -124,6 +155,8 @@ pub async fn install(
 	}
 
 	'label: for version in res.versions.iter().rev() {
+		cprintln!("<dim>trying version {}</>", version);
+
 		let version_parsed = client
 			.get(schema::get_version_url(slug.clone(), version))
 			.send()
@@ -169,18 +202,23 @@ pub async fn install(
 				}
 
 				for dep in version_parsed.dependencies {
-					let Some(dep_id) = &dep.project_id else {
+					if dep.dependency_type == "incompatible" {
+						continue;
+					}
+
+					let Some(dep_id) = dep.project_id else {
 						continue;
 					};
 
-					Box::pin(install(
+					Box::pin(install_inner(
 						kind,
 						client,
 						dirs.clone(),
-						dep_id,
+						&dep_id,
 						game_version,
 						loader.clone(),
 						dep.dependency_type,
+						visited.clone(),
 					))
 					.await?;
 				}

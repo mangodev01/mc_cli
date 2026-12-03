@@ -173,9 +173,9 @@ impl<'a> McLoader<'a> for Rift {
 		ctx.extra_classpath.push(ver_dir.join("rift.jar"));
 
 		let text =
-			fs::read_to_string(ver_dir.join("version.json")).expect("Failed to read version.json");
+			fs::read_to_string(ver_dir.join("version.json")).expect("failed to read version.json");
 		let json: VanillaVersionJson =
-			serde_json::from_str(&text).expect("Failed to parse version json");
+			serde_json::from_str(&text).expect("failed to parse version json");
 
 		Vanilla::new(
 			Some(json),

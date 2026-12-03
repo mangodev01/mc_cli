@@ -88,10 +88,10 @@ impl<'a> Vanilla {
 						&mp_clone,
 						&url,
 						&download_path,
-						format!("Downloaded {}", name),
+						format!("downloaded {}", name),
 					)
 					.await
-					.expect("Failed to download library");
+					.expect("failed to download library");
 
 					if ctx.conf.downloads.verify_hashes {
 						if !fs::verify_sha1(&download_path, &sha1).await {
@@ -127,10 +127,10 @@ impl<'a> Vanilla {
 							&mp_clone,
 							&url,
 							&download_path,
-							"Downloaded classifier lib".to_owned(),
+							"downloaded classifier lib".to_owned(),
 						)
 						.await
-						.expect("Failed to download classifier lib");
+						.expect("failed to download classifier lib");
 
 						if ctx.conf.downloads.verify_hashes {
 							if !fs::verify_sha1(&download_path, &sha1).await {
@@ -145,7 +145,7 @@ impl<'a> Vanilla {
 								.build();
 							println!("lib: {:#?}", download_path);
 							let jar = jars::jar(download_path, option)
-								.expect("Failed to extract library jar file");
+								.expect("failed to extract library jar file");
 
 							for (file_path, content) in jar.files {
 								let dir = if Path::new(&file_path).is_dir() {
@@ -156,12 +156,12 @@ impl<'a> Vanilla {
 
 								tokio::fs::create_dir_all(libs_clone.join(dir))
 									.await
-									.expect("Failed to create directory for extracted file");
+									.expect("failed to create directory for extracted file");
 
 								tokio::fs::write(libs_clone.join(&file_path), content)
 									.await
 									.unwrap_or_else(|_| {
-										panic!("Failed to write extracted file {}", file_path)
+										panic!("failed to write extracted file {}", file_path)
 									});
 							}
 
@@ -191,16 +191,16 @@ impl<'a> Vanilla {
 				ctx.mp,
 				&asset_index_url,
 				indexes_path,
-				"Downloaded asset index".to_owned(),
+				"downloaded asset index".to_owned(),
 			)
 			.await
-			.expect("Failed to download asset index json")
+			.expect("failed to download asset index json")
 		} else {
 			tokio::fs::read_to_string(indexes_path).await.unwrap()
 		};
 
 		let asset_index_json: AssetIndexJson =
-			serde_json::from_str(&asset_index).expect("Failed to parse asset index json");
+			serde_json::from_str(&asset_index).expect("failed to parse asset index json");
 		let assets = asset_index_json.objects;
 
 		let semaphore = Arc::new(Semaphore::new(MAX_CONCURRENT_DOWNLOADS as usize));
@@ -249,7 +249,7 @@ impl<'a> Vanilla {
 					{
 						Ok(Ok(_)) => Ok(hash),
 						Ok(Err(e)) => {
-							eprintln!("Failed to download resource {}: {}", name, e);
+							eprintln!("failed to download resource {}: {}", name, e);
 							Err(format!("Download error: {}", e))
 						}
 						Err(_) => {
@@ -281,10 +281,10 @@ impl<'a> McLoader<'a> for Vanilla {
 		let manifest_txt = util::download_text_no_save_async(
 			ctx.mp,
 			&Self::game_versions(),
-			"Downloaded vanilla manifest".to_owned(),
+			"downloaded vanilla manifest".to_owned(),
 		)
 		.await
-		.expect("Failed to download vanilla manifest to RAM");
+		.expect("failed to download vanilla manifest to RAM");
 
 		let manifest: schema::VanillaManifest = serde_json::from_str(&manifest_txt).unwrap();
 
@@ -347,10 +347,10 @@ impl<'a> McLoader<'a> for Vanilla {
 				ctx.mp,
 				client_url.as_str(),
 				&client_jar_path,
-				"Downloaded client jar".to_owned(),
+				"downloaded client jar".to_owned(),
 			)
 			.await
-			.expect("Failed to download client jar");
+			.expect("failed to download client jar");
 
 			if ctx.conf.downloads.verify_hashes
 				&& !fs::verify_sha1(&client_jar_path, &version_json.downloads.client.sha1).await
@@ -403,8 +403,7 @@ impl<'a> McLoader<'a> for Vanilla {
 		let libs = ver_dir.join("libs");
 
 		if !self.retain_asm_all {
-			let _ =
-				std::fs::remove_dir_all(libs.join("org").join("ow2").join("asm").join("asm-all"));
+			let _ = std::fs::remove_dir_all(libs.join("org").join("ow2").join("asm").join("asm-all"));
 		}
 
 		let mut classpath_paths = util::list_files_recursively(&libs);
@@ -580,16 +579,16 @@ impl<'a> McLoader<'a> for Vanilla {
 			.args(&cmd)
 			.stdout(Stdio::piped())
 			.spawn()
-			.expect("Failed to run Minecraft");
+			.expect("failed to run Minecraft");
 
-		let stdout = process.stdout.take().expect("Failed to take stdout");
+		let stdout = process.stdout.take().expect("failed to take stdout");
 		let reader = BufReader::new(stdout);
 		for line in reader.lines() {
-			let line = line.expect("Failed to read stdout line");
+			let line = line.expect("failed to read stdout line");
 			println!("{}", line);
 		}
 
-		let status = process.wait().expect("Failed to wait for child");
+		let status = process.wait().expect("failed to wait for child");
 		println!("Exited with {}", status);
 	}
 

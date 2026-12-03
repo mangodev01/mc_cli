@@ -19,13 +19,13 @@ impl<'a> McLoader<'a> for Liteloader {
 		let versions_json_text = util::download_text_no_save_async(
 			ctx.mp,
 			&Liteloader::game_versions(),
-			"Downloaded liteloader versions json".to_owned(),
+			"downloaded liteloader versions json".to_owned(),
 		)
 		.await
-		.expect("Failed to download liteloader versions json");
+		.expect("failed to download liteloader versions json");
 
 		let versions_json: LiteLoaderVersions =
-			serde_json::from_str(&versions_json_text).expect("Failed to parse liteloader versions");
+			serde_json::from_str(&versions_json_text).expect("failed to parse liteloader versions");
 		let versions = versions_json.versions;
 
 		let version = match ctx.opt_version {
@@ -117,10 +117,10 @@ impl<'a> McLoader<'a> for Liteloader {
 					ctx.mp,
 					&url,
 					&dest,
-					"Downloaded liteloader jar".to_string(),
+					"downloaded liteloader jar".to_string(),
 				)
 				.await
-				.expect("Failed to download liteloader jar");
+				.expect("failed to download liteloader jar");
 			}
 		} else if let Some(snap) = &entry.snapshots
 			&& let Some(tweaks) = snap
@@ -139,15 +139,15 @@ impl<'a> McLoader<'a> for Liteloader {
 				Some("release"),
 			)
 			.await
-			.expect("Failed to resolve liteloader snapshot jar");
+			.expect("failed to resolve liteloader snapshot jar");
 
 			let filename = url.rsplit('/').next().unwrap();
 			let dest = ll_dir.join(filename);
 
 			let _ =
-				util::download_async(ctx.mp, &url, &dest, "Downloaded liteloader jar".to_string())
+				util::download_async(ctx.mp, &url, &dest, "downloaded liteloader jar".to_string())
 					.await
-					.expect("Failed to download liteloader jar");
+					.expect("failed to download liteloader jar");
 		}
 
 		let mut vanilla = Vanilla::default();
@@ -183,10 +183,10 @@ impl<'a> McLoader<'a> for Liteloader {
 				ctx.mp,
 				&format!("{}/org/ow2/asm/asm-all/5.2/asm-all-5.2.jar", MAVEN_CENTRAL),
 				&asm_all,
-				"Downloaded asm-all 5.2".to_string(),
+				"downloaded asm-all 5.2".to_string(),
 			)
 			.await
-			.expect("Failed to download asm-all 5.2");
+			.expect("failed to download asm-all 5.2");
 		}
 
 		self.ver_dir = Some(ver_path);
@@ -202,9 +202,9 @@ impl<'a> McLoader<'a> for Liteloader {
 		};
 
 		let text =
-			fs::read_to_string(ver_dir.join("version.json")).expect("Failed to read version.json");
+			fs::read_to_string(ver_dir.join("version.json")).expect("failed to read version.json");
 		let json: VanillaVersionJson =
-			serde_json::from_str(&text).expect("Failed to parse version json");
+			serde_json::from_str(&text).expect("failed to parse version json");
 
 		Vanilla::new(
 			Some(json),
@@ -348,9 +348,9 @@ async fn download_library(
 			continue;
 		}
 
-		match util::download_async(mp, &url, &dest, format!("Downloaded {}", lib.name)).await {
+		match util::download_async(mp, &url, &dest, format!("downloaded {}", lib.name)).await {
 			Ok(bytes) if !bytes.is_empty() => {
-				println!("Downloaded liteloader library {}", lib.name);
+				println!("downloaded liteloader library {}", lib.name);
 				return;
 			}
 			_ => {
@@ -359,5 +359,5 @@ async fn download_library(
 		}
 	}
 
-	eprintln!("Failed to download liteloader library {}", lib.name);
+	eprintln!("failed to download liteloader library {}", lib.name);
 }
