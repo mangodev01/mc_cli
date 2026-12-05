@@ -3,7 +3,7 @@ mod schema;
 use indicatif::MultiProgress;
 pub use schema::*;
 
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{collections::BTreeMap, path::{Path, PathBuf}};
 
 use color_print::{ceprintln, cprintln};
 
@@ -48,7 +48,7 @@ async fn all_java(mp: &MultiProgress, comp: &Option<JavaComponent>) {
     }
 }
 
-pub fn get_java_from_home(home: &PathBuf) -> PathBuf {
+pub fn get_java_from_home(home: &Path) -> PathBuf {
     cfg_select! {
         target_os = "macos" => home.join("jre.bundle").join("Contents").join("Home").join("bin").join("java"),
         target_os = "linux" => home.join("bin").join("java"),

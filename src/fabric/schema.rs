@@ -68,14 +68,10 @@ pub struct FabricLib {
 }
 
 #[derive(Deserialize, Debug, Clone)]
-#[allow(non_snake_case)]
+#[serde(rename_all = "camelCase")]
 pub struct FabricLoaderJSON {
-	// allow because there ARE plans for java installation management
-	#[allow(dead_code)]
-	pub min_java_version: i32,
-
 	pub libraries: FabricLibraries,
-	pub mainClass: FabricMainClass,
+	pub main_class: FabricMainClass,
 }
 
 #[derive(Deserialize, Debug, Clone)]

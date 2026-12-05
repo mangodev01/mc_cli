@@ -1,16 +1,59 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use indicatif::MultiProgress;
 
 use crate::{app::{McLaunchCtx, McLoader}, dbg_dev, fabric::schema::{FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion}, util, vanilla::schema::{Vanilla, VanillaVersionJson}, version};
 
+pub async fn after_down(ver_path: &Path) {
+	tokio::fs::remove_dir_all(ver_path.join("libs").join("META-INF"))
+		.await
+		.unwrap_or_default();
+
+	let asm = ver_path
+		.join("libs")
+		.join("org")
+		.join("ow2")
+		.join("asm")
+		.join("asm");
+	let entries = std::fs::read_dir(&asm)
+		.expect("failed to read lib dir")
+		.filter_map(|e| e.ok())
+		.filter(|e| e.file_type().map(|ft| ft.is_dir()).unwrap_or(false));
+
+	let mut min_dir: Option<(f64, String)> = None;
+	let mut len = 0;
+	for entry in entries {
+		len += 1;
+		let name = entry.file_name().into_string().unwrap_or_default();
+		if let Ok(num) = name.parse::<f64>() {
+			match min_dir {
+				Some((min_val, _)) if num < min_val => {
+					min_dir = Some((num, name));
+				}
+				None => {
+					min_dir = Some((num, name));
+				}
+				_ => {}
+			}
+		}
+	}
+
+	if let Some((_, dir_name)) = min_dir {
+		if len > 1 {
+			let _ = std::fs::remove_dir_all(asm.join(Path::new(&dir_name)));
+		}
+	} else {
+		println!("No numeric-named directories found.");
+	}
+}
+
 pub async fn down<T: for<'a> McLoader<'a>>(
 	mp: &MultiProgress,
 	loader: &FabricLoaderVersion,
 	version: &FabricVersion,
-	ver: PathBuf,
+	ver: &Path,
 ) -> FabricLoaderJSON {
-	intermediary(mp, version, ver.clone(), T::intermediary_versions(), T::intermediary_maven()).await;
+	intermediary(mp, version, ver, T::intermediary_versions(), T::intermediary_maven()).await;
 
 	let loader_jar_url = format!(
 		"{}{}",
@@ -132,7 +175,7 @@ pub fn launch(ver_dir: &Path, main_class: &str, java_exec: &str, mut ctx: McLaun
 	vanilla.launch(ctx);
 }
 
-pub async fn intermediary(mp: &MultiProgress, version: &FabricVersion, ver: PathBuf, intermediary_versions: String, maven: String) {
+pub async fn intermediary(mp: &MultiProgress, version: &FabricVersion, ver: &Path, intermediary_versions: String, maven: String) {
 	if ver.join("inter.jar").exists() {
 		return;
 	}

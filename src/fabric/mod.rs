@@ -1,6 +1,4 @@
 use crate::app::{McCtx, McLaunchCtx, McLoader};
-use std::fs;
-use std::path::Path;
 use crate::fabric_like;
 
 use crate::fabric::schema::{
@@ -103,51 +101,13 @@ impl<'a> McLoader<'a> for schema::Fabric {
 			ctx.mp,
 			loader,
 			&ver,
-			ver_path.clone()
+			&ver_path
 		).await;
 
-		let _ = fs::remove_dir_all(ver_path.join("libs").join("META-INF"));
-
-		let asm = ver_path
-			.join("libs")
-			.join("org")
-			.join("ow2")
-			.join("asm")
-			.join("asm");
-		let entries = fs::read_dir(&asm)
-			.expect("failed to read lib dir")
-			.filter_map(|e| e.ok())
-			.filter(|e| e.file_type().map(|ft| ft.is_dir()).unwrap_or(false));
-
-		let mut min_dir: Option<(f64, String)> = None;
-		let mut len = 0;
-
-		for entry in entries {
-			len += 1;
-			let name = entry.file_name().into_string().unwrap_or_default();
-			if let Ok(num) = name.parse::<f64>() {
-				match min_dir {
-					Some((min_val, _)) if num < min_val => {
-						min_dir = Some((num, name));
-					}
-					None => {
-						min_dir = Some((num, name));
-					}
-					_ => {}
-				}
-			}
-		}
-
-		if let Some((_, dir_name)) = min_dir {
-			if len > 1 {
-				let _ = fs::remove_dir_all(asm.join(Path::new(&dir_name)));
-			}
-		} else {
-			println!("no numeric-named directories found.");
-		}
+		fabric_like::after_down(&ver_path).await;
 
 		self.ver_dir = Some(ver_path);
-		self.main_class = parsed_json.mainClass.client;
+		self.main_class = parsed_json.main_class.client;
 		self.java_exec = vanilla.java_exec;
 	}
 

@@ -86,12 +86,12 @@ impl<'a> McLoader<'a> for Babric {
 			ctx.mp,
 			loader,
 			&ver,
-			ver_path.clone()
+			&ver_path
 		).await;
 
 		let _ = fs::remove_dir_all(ver_path.join("libs").join("META-INF"));
 
-		self.main_class = parsed_json.mainClass.client;
+		self.main_class = parsed_json.main_class.client;
 		self.ver_dir = Some(ver_path.to_path_buf());
 		self.java_exec = vanilla.java_exec;
 	}
