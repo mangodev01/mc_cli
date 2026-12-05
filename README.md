@@ -17,3 +17,7 @@ can launch:
 - [ ] ornithe-quilt
 
 fuck forge and neoforge, those dont even have a usable meta api eheh
+
+note: i have not tested this on slopdows...
+and this is probably some of the worst rust code you have ever seen in your life
+
