@@ -114,6 +114,7 @@ impl<'a> IntoMcCtx<'a> for AgentLoaderLaunchArgs {
 
 #[derive(clap::Subcommand, Debug)]
 pub enum Subcommand {
+    #[command(next_help_heading = "launch minecraft")]
 	Vanilla(LaunchArgs),
 	Javaagent(JavaagentLaunchArgs),
 	Fabric(AgentLoaderLaunchArgs),
@@ -125,6 +126,7 @@ pub enum Subcommand {
 	Rift(LoaderLaunchArgs),
 	Risugami(LoaderLaunchArgs),
 
+    #[command(next_help_heading = "installation management")]
 	#[command(about = "install a modpack from an .mrpack")]
 	Install {
 		mrpack: PathBuf,
@@ -138,6 +140,8 @@ pub enum Subcommand {
 	#[command(about = "list versions")]
 	#[clap(aliases = &["v"])]
 	Versions,
+
+    #[command(next_help_heading = "util")]
 	#[command(about = "open directories or files with the preferred application")]
 	#[clap(aliases = &["o", "op"])]
 	Open {
