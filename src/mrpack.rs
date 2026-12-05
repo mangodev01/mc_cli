@@ -144,6 +144,12 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 				continue;
 			}
 
+			if let Some(p) = std::path::Path::new(&file.path).parent() {
+				tokio::fs::create_dir_all(p)
+					.await
+					.unwrap_or_default();
+			}
+
 			let mut file_downloaded = false;
 
 			for download in file.downloads {
