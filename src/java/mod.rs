@@ -48,6 +48,14 @@ async fn all_java(mp: &MultiProgress, comp: &Option<JavaComponent>) {
     }
 }
 
+pub fn get_java_from_home(home: &PathBuf) -> PathBuf {
+    cfg_select! {
+        target_os = "macos" => home.join("jre.bundle").join("Contents").join("Home").join("bin").join("java"),
+        target_os = "linux" => home.join("bin").join("java"),
+        target_os = "windows" => home.join("bin").join("java.exe")
+    }
+}
+
 async fn list_java(dirs: &LauncherDirs) {
 	let java_dir = dirs.java_dir();
 
@@ -60,7 +68,7 @@ async fn list_java(dirs: &LauncherDirs) {
 	while let Ok(Some(entry)) = rd.next_entry().await {
         let path = entry.path();
 
-        if path.join("bin").join("java").is_file()
+        if get_java_from_home(&path).is_file()
             && let Some(java) = path.file_name()
                 .map(|n| n.to_string_lossy())
                 .and_then(|n| n.rsplit_once('-').map(|(c, v)| (c.to_owned(), v.to_owned()))) {

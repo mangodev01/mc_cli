@@ -1,4 +1,4 @@
-use crate::{fs, java};
+use crate::{dbg_dev, fs, java};
 use color_print::ceprintln;
 use jars::JarOptionBuilder;
 use std::{
@@ -368,10 +368,12 @@ impl<'a> McLoader<'a> for Vanilla {
 			)
 			.await;
 
-			if let Some(home) = java_home
+			if let Some(ref home) = java_home
 				&& !ctx.conf.java.use_system
 			{
-				self.java_exec = format!("{}/bin/java", home.to_string_lossy());
+				self.java_exec = java::get_java_from_home(home)
+					.to_string_lossy()
+					.into();
 			}
 		}
 
@@ -568,14 +570,12 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		cmd.extend(game_args_resolved);
 
-		println!("cmd: {:?}", cmd);
-
 		let mut process = Command::new(&self.java_exec)
 			.current_dir(game_dir)
 			.args(&cmd)
 			.stdout(Stdio::piped())
 			.spawn()
-			.expect("failed to run Minecraft");
+			.expect("failed to run mc");
 
 		let stdout = process.stdout.take().expect("failed to take stdout");
 		let reader = BufReader::new(stdout);
