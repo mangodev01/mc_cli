@@ -1,14 +1,10 @@
 use std::{
-	error::Error,
-	fs::File,
-	io::Write as _,
-	path::{Path, PathBuf},
-	sync::OnceLock,
+	error::Error, fs::File, io::Write as _, path::{Path, PathBuf}, sync::OnceLock,
 };
 
 use crate::fs;
 
-use futures_util::StreamExt as _;
+use futures::StreamExt as _;
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 
 use crate::{app::OpenTargetKind, conf, modrinth::schema::ModrinthProjectType};
@@ -93,10 +89,11 @@ impl LauncherDirs {
 				Some(ver_dir) => {
 					let game_dir = ver_dir.join("game");
 					let shared_saves = self.root_dir.join("game").join("saves");
-					let version_saves = game_dir.join("saves");
 
 					let _ = std::fs::create_dir_all(&game_dir);
 					let _ = std::fs::create_dir_all(&shared_saves);
+
+					let version_saves = game_dir.join("saves");
 
 					if !version_saves.exists() {
 						let _ = fs::symlink(&shared_saves, &version_saves);
@@ -375,6 +372,7 @@ const MCPHACKERS_LAUNCHWRAPPER: &[(&str, &str)] = &[
 		"https://mcphackers.org/libraries/org/json/json/20230311/json-20230311.jar",
 	),
 ];
+
 
 pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Path) {
 	for (path, url) in MCPHACKERS_LAUNCHWRAPPER {

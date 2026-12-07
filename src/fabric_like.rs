@@ -64,7 +64,6 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 	let jar_path = ver.join("fabric.jar");
 
 	if !jar_path.exists() {
-		println!("{:#?}", loader_jar_url);
 		let _ = util::download_async(
 			mp,
 			&loader_jar_url,

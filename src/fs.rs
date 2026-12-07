@@ -1,3 +1,4 @@
+use std::path::{Component, PathBuf};
 #[cfg(unix)]
 use std::path::Path;
 
@@ -66,4 +67,26 @@ pub async fn verify_sha1(path: &std::path::Path, expected: &str) -> bool {
 
 pub fn verify_sha1_txt(text: &str, expected: &str) -> bool {
 	hex::encode(sha1::Sha1::digest(text.as_bytes())).eq_ignore_ascii_case(expected)
+}
+
+pub fn safe_join(base: &Path, untrusted: &str) -> Option<PathBuf> {
+    let mut out = base.to_path_buf();
+
+    for component in Path::new(untrusted).components() {
+        match component {
+            Component::Normal(part) => out.push(part),
+            Component::CurDir => {}
+            _ => return None, // RootDir, Prefix, ParentDir
+        }
+    }
+
+    (out != base).then_some(out)
+}
+
+pub fn safe_file_name(name: &str) -> Option<&std::ffi::OsStr> {
+    let mut components = Path::new(name).components();
+    match (components.next(), components.next()) {
+        (Some(Component::Normal(part)), None) => Some(part),
+        _ => None,
+    }
 }

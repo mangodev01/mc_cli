@@ -1,3 +1,5 @@
+use color_print::ceprintln;
+
 use crate::app::{McCtx, McLaunchCtx, McLoader};
 use crate::fabric_like;
 
@@ -22,6 +24,12 @@ pub fn get_ver(versions: Vec<FabricVersion>, version: String) -> FabricVersion {
 
 		found
 	});
+
+	if !found {
+		ceprintln!("<r>version {} not found, terminating...</>", version);
+		std::process::exit(-1);
+	}
+
 	ver.clone()
 }
 
@@ -72,7 +80,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 		}
 
 		println!(
-			"Launching fabric {}-{} build {} with memory limit {} and username {}",
+			"launching fabric {}-{} build {} with memory limit {} and username {}",
 			ver.version, loader_version, loader_build, ctx.limit, ctx.username
 		);
 
@@ -93,6 +101,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
 			opt_loader_version: ctx.opt_loader_version,
+			install_only: ctx.install_only
 		};
 
 		vanilla.install(ctx.clone()).await;

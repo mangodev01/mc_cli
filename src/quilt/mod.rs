@@ -63,7 +63,7 @@ impl<'a> McLoader<'a> for schema::Quilt {
 		}
 
 		println!(
-			"Launching quilt {}-{} build {} with memory limit {} and username {}",
+			"launching quilt {}-{} build {} with memory limit {} and username {}",
 			ver.version, loader_version, loader_build, ctx.limit, ctx.username
 		);
 
@@ -84,6 +84,7 @@ impl<'a> McLoader<'a> for schema::Quilt {
 			username: ctx.username,
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
+			install_only: ctx.install_only
 		};
 
 		vanilla.install(ctx.clone()).await;

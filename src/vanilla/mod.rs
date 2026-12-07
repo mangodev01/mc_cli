@@ -20,6 +20,8 @@ use crate::{
 
 pub mod schema;
 
+pub const MOJANG_LIBS: &str = "https://libraries.minecraft.net";
+
 impl<'a> Vanilla {
 	pub fn new(
 		json: Option<VanillaVersionJson>,
@@ -172,7 +174,7 @@ impl<'a> Vanilla {
 		}
 
 		// Wait for all downloads to complete
-		futures_util::future::join_all(download_tasks).await;
+		futures::future::join_all(download_tasks).await;
 	}
 
 	pub async fn fetch_assets(&self, ctx: McCtx<'a>, version_json: VanillaVersionJson) {
@@ -266,7 +268,7 @@ impl<'a> Vanilla {
 			})
 			.collect::<Vec<_>>();
 
-		futures_util::future::join_all(download_futures).await;
+		futures::future::join_all(download_futures).await;
 	}
 }
 

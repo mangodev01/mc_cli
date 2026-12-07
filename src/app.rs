@@ -21,6 +21,9 @@ pub struct LaunchArgs {
 
 	#[clap(short, long, default_value = "Player")]
 	pub username: String,
+
+	#[arg(short, long, default_value_t = false)]
+	pub install_only: bool
 }
 
 #[derive(clap::Args, Debug, Clone)]
@@ -60,6 +63,7 @@ impl<'a> IntoMcCtx<'a> for LaunchArgs {
 			version_dir: None,
 			username: self.username,
 			javaagent: false,
+			install_only: self.install_only
 		}
 	}
 }
@@ -76,6 +80,7 @@ impl<'a> IntoMcCtx<'a> for JavaagentLaunchArgs {
 			version_dir: None,
 			username: self.launch.username,
 			javaagent: true,
+			install_only: self.launch.install_only
 		}
 	}
 }
@@ -92,6 +97,7 @@ impl<'a> IntoMcCtx<'a> for LoaderLaunchArgs {
 			version_dir: None,
 			username: self.launch.username,
 			javaagent: false,
+			install_only: self.launch.install_only
 		}
 	}
 }
@@ -108,6 +114,7 @@ impl<'a> IntoMcCtx<'a> for AgentLoaderLaunchArgs {
 			version_dir: None,
 			username: self.launch.launch.username,
 			javaagent: true,
+			install_only: self.launch.launch.install_only
 		}
 	}
 }
@@ -351,6 +358,7 @@ pub struct McCtx<'a> {
 	pub version_dir: Option<&'a Path>,
 	pub username: String,
 	pub javaagent: bool,
+	pub install_only: bool
 }
 
 #[derive(Debug, Clone)]

@@ -3,12 +3,7 @@ use std::{fs, path::Path};
 use indicatif::MultiProgress;
 
 use crate::{
-	app::{McCtx, McLaunchCtx, McLoader},
-	maven::{MavenMetadataRoot, MavenPomDependency, MavenPomProject},
-	rift::schema::Rift,
-	util::{self, download_mcphackers_launchwrapper},
-	vanilla::schema::{Vanilla, VanillaVersionJson},
-	version,
+	app::{McCtx, McLaunchCtx, McLoader}, maven::{MavenMetadataRoot, MavenPomDependency, MavenPomProject}, rift::schema::Rift, util, vanilla::{MOJANG_LIBS, schema::{Vanilla, VanillaVersionJson}}, version,
 };
 
 pub mod schema;
@@ -33,13 +28,10 @@ impl Rift {
 		let coord = dep.coord();
 		let path = version::maven_to_path(coord.clone());
 
-		if dep.group_id == "net.minecraft" && dep.artifact_id == "launchwrapper" {
-			download_mcphackers_launchwrapper(mp, libs_dir).await;
-			return;
-		}
-
 		let url = if dep.group_id == "org.dimdev" {
 			format!("{}/{}", RIFT_MAVEN2, path)
+		} else if dep.group_id == "net.minecraft" && dep.artifact_id == "launchwrapper" {
+			format!("{}/{}", MOJANG_LIBS, path)
 		} else {
 			format!("{}/{}", MAVEN_CENTRAL, path)
 		};
@@ -89,11 +81,6 @@ impl<'a> McLoader<'a> for Rift {
 			versions.last().unwrap().clone()
 		};
 
-		if ver.is_empty() {
-			eprintln!("requested Rift version was not found");
-			std::process::exit(-1);
-		}
-
 		let base_url = format!("{}/com/github/chocohead/rift/{}", Self::maven(), ver);
 		let pom_url = format!("{}/rift-{}.pom", base_url, ver);
 		let jar_url = format!("{}/rift-{}.jar", base_url, ver);
@@ -105,7 +92,7 @@ impl<'a> McLoader<'a> for Rift {
 
 		println!("{:#?}", pom_txt);
 
-		let pom: MavenPomProject = match serde_xml_rs::from_str(&pom_txt) {
+		let mut pom: MavenPomProject = match serde_xml_rs::from_str(&pom_txt) {
 			Ok(pom) => pom,
 			Err(e) => {
 				eprintln!("failed to parse {}: {}", pom_url, e);
@@ -119,6 +106,12 @@ impl<'a> McLoader<'a> for Rift {
 		let jar_path = ver_path.join("rift.jar");
 
 		util::create_ver_dirs(ver_path.clone());
+
+		pom.dependencies.dependency.push(MavenPomDependency {
+			group_id: "org.ow2.asm".to_string(),
+			artifact_id: "asm-tree".to_string(),
+			version: "6.2".to_string(),
+		});
 
 		for dep in pom.dependencies.dependency {
 			Self::download_dep(ctx.mp, &dep, &lib_path).await;
@@ -155,9 +148,12 @@ impl<'a> McLoader<'a> for Rift {
 			version_dir: Some(&ver_path),
 			username: ctx.username,
 			javaagent: false,
+			install_only: ctx.install_only
 		};
 
 		vanilla.install(v_ctx).await;
+
+		self.java_exec = vanilla.java_exec;
 	}
 
 	fn launch(&self, ctx: McLaunchCtx) {
@@ -177,13 +173,16 @@ impl<'a> McLoader<'a> for Rift {
 		let json: VanillaVersionJson =
 			serde_json::from_str(&text).expect("failed to parse version json");
 
-		Vanilla::new(
+		let mut vanilla = Vanilla::new(
 			Some(json),
 			Some(ver_dir.clone()),
 			self.main_class.clone(),
 			true,
-		)
-		.launch(ctx);
+		);
+
+		vanilla.java_exec = self.java_exec.clone();
+
+		vanilla.launch(ctx);
 	}
 
 	fn game_versions() -> String {

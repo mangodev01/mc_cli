@@ -6,12 +6,12 @@ use crate::app::{McCtx, McLaunchCtx, McLoader};
 use crate::liteloader::schema::Liteloader;
 use crate::maven::MavenMetadataRoot;
 use crate::util;
+use crate::vanilla::MOJANG_LIBS;
 use crate::vanilla::schema::{Vanilla, VanillaVersionJson};
 use crate::version::{LiteLoaderLibrary, LiteLoaderVersions};
 
 pub mod schema;
 
-const MOJANG_LIBS: &str = "https://libraries.minecraft.net";
 const MAVEN_CENTRAL: &str = "https://repo1.maven.org/maven2";
 
 impl<'a> McLoader<'a> for Liteloader {
@@ -50,7 +50,7 @@ impl<'a> McLoader<'a> for Liteloader {
 			}
 		};
 
-		println!("Launching {}...", version);
+		println!("launching {}...", version);
 
 		let vers = ctx.dirs.vers_dir();
 		let ver_path = vers.join(format!("liteloader-{}", version));
@@ -162,6 +162,7 @@ impl<'a> McLoader<'a> for Liteloader {
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
 			opt_loader_version: None,
+			install_only: ctx.install_only
 		};
 
 		vanilla.install(ctx.clone()).await;
@@ -191,6 +192,7 @@ impl<'a> McLoader<'a> for Liteloader {
 
 		self.ver_dir = Some(ver_path);
 		self.main_class = "net.minecraft.launchwrapper.Launch".to_string();
+		self.java_exec = vanilla.java_exec;
 	}
 
 	fn launch(&self, ctx: McLaunchCtx) {
@@ -206,13 +208,16 @@ impl<'a> McLoader<'a> for Liteloader {
 		let json: VanillaVersionJson =
 			serde_json::from_str(&text).expect("failed to parse version json");
 
-		Vanilla::new(
+		let mut vanilla = Vanilla::new(
 			Some(json),
 			Some(ver_dir.clone()),
 			self.main_class.clone(),
 			true,
-		)
-		.launch(ctx);
+		);
+
+		vanilla.java_exec = self.java_exec.clone();
+
+		vanilla.launch(ctx);
 	}
 
 	fn game_versions() -> String {

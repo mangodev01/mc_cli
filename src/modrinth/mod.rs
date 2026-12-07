@@ -10,9 +10,9 @@ use std::{
 use clap::ValueEnum;
 use indicatif::MultiProgress;
 
-use crate::{mrpack, util::LauncherDirs};
+use crate::{fs, mrpack, util::LauncherDirs};
 
-use futures_util::StreamExt;
+use futures::StreamExt;
 use indicatif::{ProgressBar, ProgressStyle};
 use reqwest::Client;
 use tokio::io::AsyncWriteExt;
@@ -212,7 +212,7 @@ async fn install_inner(
 
 	'label: for version in versions {
 		// TODO: let user choose what version to download
-		if let Some(file) = version.files.first() {
+		if let Some(file) = version.files.iter().find(|x| x.primary) {
 			let download = if !yes {
 				inquire::prompt_confirmation(if !dep_type.is_empty() {
 					format!(
@@ -232,7 +232,9 @@ async fn install_inner(
 			if download {
 				let dir = dirs.dir_for_modrinth(kind).ok_or("unimplemented")?;
 
-				let download_path = dir.join(file.filename.clone());
+				let file_name = fs::safe_file_name(&file.filename)
+					.ok_or_else(|| format!("unsafe filename from modrinth: {}", file.filename))?;
+				let download_path = dir.join(file_name);
 
 				file.download(client, download_path.clone()).await.unwrap();
 

@@ -57,7 +57,7 @@ impl<'a> McLoader<'a> for Babric {
 		}
 
 		println!(
-			"Launching babric {}-{} build {} with memory limit {} and username {}",
+			"launching babric {}-{} build {} with memory limit {} and username {}",
 			ver.version, loader_version, loader_build, ctx.limit, ctx.username
 		);
 
@@ -78,6 +78,7 @@ impl<'a> McLoader<'a> for Babric {
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
 			opt_loader_version: None,
+			install_only: ctx.install_only
 		};
 
 		vanilla.install(ctx.clone()).await;

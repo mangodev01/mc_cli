@@ -6,7 +6,7 @@ use std::{
 
 use color_print::ceprintln;
 
-use crate::util::{self, LauncherDirs};
+use crate::{fs, util::{self, LauncherDirs}};
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -144,7 +144,12 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 				continue;
 			}
 
-			if let Some(p) = std::path::Path::new(&file.path).parent() {
+			let Some(dest) = fs::safe_join(&dirs.game_dir(), &file.path) else {
+				ceprintln!("<r>unsafe path in mrpack: {}</>", file.path);
+				std::process::exit(-1);
+			};
+
+			if let Some(p) = dest.parent() {
 				tokio::fs::create_dir_all(p)
 					.await
 					.unwrap_or_default();
@@ -156,7 +161,7 @@ pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: P
 				match util::download_async(
 					&mp,
 					&download,
-					&dirs.game_dir().join(&file.path),
+					&dest,
 					format!("downloaded {}", file.path),
 				)
 				.await

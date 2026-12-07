@@ -137,9 +137,12 @@ impl<'a> McLoader<'a> for Risugami {
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
 			opt_loader_version: None,
+			install_only: ctx.install_only
 		};
 
 		vanilla.install(ctx.clone()).await;
+
+		self.java_exec = vanilla.java_exec;
 
 		let jar_path = risugami_dir.join("client.jar");
 
@@ -209,7 +212,11 @@ impl<'a> McLoader<'a> for Risugami {
 		let json: VanillaVersionJson =
 			serde_json::from_str(&text).expect("failed to parse version json");
 
-		Vanilla::new(Some(json), Some(ver_dir.clone()), String::new(), false).launch(ctx);
+		let mut vanilla = Vanilla::new(Some(json), Some(ver_dir.clone()), String::new(), false);
+
+		vanilla.java_exec = self.java_exec.clone();
+
+		vanilla.launch(ctx);
 	}
 
 	fn game_versions() -> String {

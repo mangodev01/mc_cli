@@ -49,7 +49,21 @@ pub struct DownloadsConf {
 	pub default_to_snapshot: bool,
 
 	/// maximum amount of concurrent downloads
+	#[serde(deserialize_with = "deserialize_min_one")]
 	pub max_concurrent_downloads: usize,
+}
+
+fn deserialize_min_one<'de, D>(deserializer: D) -> Result<usize, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = usize::deserialize(deserializer)?;
+
+    if value < 1 {
+        return Err(serde::de::Error::custom("must be at least 1"));
+    }
+
+    Ok(value)
 }
 
 impl Default for GameConf {

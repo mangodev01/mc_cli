@@ -57,7 +57,10 @@ async fn run<L: for<'a> McLoader<'a> + Default>(
 	let mut loader = L::default();
 
 	loader.install(ctx.clone()).await;
-	loader.launch(ctx.into_launch(vec![], false));
+
+	if !ctx.install_only {
+		loader.launch(ctx.into_launch(vec![], false));
+	}
 }
 
 async fn run_tweak<L: for<'a> McLoader<'a> + Default>(
@@ -71,7 +74,10 @@ async fn run_tweak<L: for<'a> McLoader<'a> + Default>(
 	let mut loader = L::default();
 
 	loader.install(ctx.clone()).await;
-	loader.launch(ctx.into_launch(vec!["--tweakClass".to_string(), tweak.to_string()], true));
+
+	if !ctx.install_only {
+		loader.launch(ctx.into_launch(vec!["--tweakClass".to_string(), tweak.to_string()], true));
+	}
 }
 
 #[tokio::main]

@@ -116,9 +116,9 @@ async fn install_java(
 	let java_dir = dirs.java_dir().join(java_version.to_string());
 
 	// skip download if already present
-	if java_dir.is_dir() {
-		println!(
-			"java {} is already installed, using that one...",
+	if get_java_from_home(&java_dir).is_file() {
+		cprintln!(
+			"<g>java {} is already installed, using that one...</>",
 			ver.version.name
 		);
 		return Some(java_dir);
