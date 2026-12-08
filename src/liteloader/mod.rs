@@ -15,7 +15,7 @@ pub mod schema;
 const MAVEN_CENTRAL: &str = "https://repo1.maven.org/maven2";
 
 impl<'a> McLoader<'a> for Liteloader {
-	async fn install(&mut self, ctx: McCtx<'a>) {
+	async fn install(&mut self, ctx: &'a McCtx<'a>) {
 		let versions_json_text = util::download_text_no_save_async(
 			ctx.mp,
 			&Liteloader::game_versions(),
@@ -30,22 +30,24 @@ impl<'a> McLoader<'a> for Liteloader {
 
 		let version = match ctx.opt_version {
 			Some(v) => {
-				if !versions.contains_key(&v) {
+				if !versions.contains_key(v) {
 					eprintln!("The version you provided doesn't exist");
 					std::process::exit(-1);
 				}
 				v
 			}
 			None => {
-				let mut best: Option<String> = None;
+				let mut best: Option<&str> = None;
 				let mut best_parts: Vec<u64> = Vec::new();
+
 				for key in versions.keys() {
 					let parts: Vec<u64> = key.split('.').filter_map(|p| p.parse().ok()).collect();
 					if parts > best_parts {
 						best_parts = parts;
-						best = Some(key.clone());
+						best = Some(key);
 					}
 				}
+
 				best.unwrap()
 			}
 		};
@@ -54,19 +56,23 @@ impl<'a> McLoader<'a> for Liteloader {
 
 		let vers = ctx.dirs.vers_dir();
 		let ver_path = vers.join(format!("liteloader-{}", version));
-		util::create_ver_dirs(ver_path.clone());
 
-		let entry = versions.get(&version).unwrap();
-		let repo_url = entry.repo.url.clone();
+		util::create_ver_dirs(&ver_path);
+
+		let entry = versions.get(version).unwrap();
+		let repo_url = &entry.repo.url;
 		let libs_dir = ver_path.join("libs");
 
-		let mut required_libs: Vec<LiteLoaderLibrary> = Vec::new();
+		let mut required_libs: Vec<&LiteLoaderLibrary> = Vec::new();
 		{
-			let mut push = |lib: &LiteLoaderLibrary| {
+			fn push<'b>(
+				required_libs: &mut Vec<&'b LiteLoaderLibrary>,
+				lib: &'b LiteLoaderLibrary,
+			) {
 				if !required_libs.iter().any(|l| l.name == lib.name) {
-					required_libs.push(lib.clone());
+					required_libs.push(lib);
 				}
-			};
+			}
 
 			if let Some(art) = &entry.artefacts
 				&& let Some(tweaks) = art
@@ -75,13 +81,13 @@ impl<'a> McLoader<'a> for Liteloader {
 					.or_else(|| art.liteloader.values().next())
 			{
 				for lib in &tweaks.libraries {
-					push(lib);
+					push(&mut required_libs, lib);
 				}
 			}
 
 			if let Some(snap) = &entry.snapshots {
 				for lib in &snap.libraries {
-					push(lib);
+					push(&mut required_libs, lib);
 				}
 				if let Some(tweaks) = snap
 					.liteloader
@@ -89,14 +95,14 @@ impl<'a> McLoader<'a> for Liteloader {
 					.or_else(|| snap.liteloader.values().next())
 				{
 					for lib in &tweaks.libraries {
-						push(lib);
+						push(&mut required_libs, lib);
 					}
 				}
 			}
 		}
 
-		for lib in &required_libs {
-			download_library(ctx.mp, lib, &repo_url, &libs_dir).await;
+		for &lib in &required_libs {
+			download_library(ctx.mp, lib, repo_url, &libs_dir).await;
 		}
 
 		let ll_dir = libs_dir.join("com").join("mumfrey").join("liteloader");
@@ -132,7 +138,7 @@ impl<'a> McLoader<'a> for Liteloader {
 
 			let url = resolve_snapshot_url(
 				ctx.mp,
-				&repo_url,
+				repo_url,
 				"com/mumfrey",
 				"liteloader",
 				&tweaks.version,
@@ -155,17 +161,17 @@ impl<'a> McLoader<'a> for Liteloader {
 		let ctx = McCtx {
 			conf: ctx.conf,
 			mp: ctx.mp,
-			opt_version: Some(version.clone()),
-			limit: ctx.limit.clone(),
+			opt_version: Some(version),
+			limit: ctx.limit,
 			version_dir: Some(&ver_path),
-			username: ctx.username.clone(),
+			username: ctx.username,
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
 			opt_loader_version: None,
 			install_only: ctx.install_only
 		};
 
-		vanilla.install(ctx.clone()).await;
+		vanilla.install(&ctx).await;
 
 		for poison in [
 			"org/mcphackers",

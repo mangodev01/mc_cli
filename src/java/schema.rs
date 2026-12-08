@@ -202,7 +202,7 @@ impl JavaCommand {
 	pub async fn run(&self, mp: MultiProgress, conf: &conf::Conf, dirs: &LauncherDirs) {
 		match self {
 			JavaCommand::Install(version) => {
-				match super::fetch_java(conf.clone(), &mp, dirs, version).await {
+				match super::fetch_java(conf, &mp, dirs, version).await {
 					Some(path) => {
 						cprintln!(
 							"<g>installed {} at {}</>",

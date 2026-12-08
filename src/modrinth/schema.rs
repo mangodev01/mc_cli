@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 pub const SEARCH_ENDPOINT: &str = "https://api.modrinth.com/v2/search";
 pub const GET_ENDPOINT: &str = "https://api.modrinth.com/v2/project/";
 
-pub fn get_versions_url(slug: String) -> String {
+pub fn get_versions_url(slug: &String) -> String {
 	format!(
 		"https://api.modrinth.com/v2/project/{}/version",
 		slug
@@ -132,25 +132,6 @@ pub enum ImageRepr {
 		modified: Option<String>,
 		ordering: Option<i32>,
 	},
-}
-
-#[allow(unused)]
-impl ImageRepr {
-	pub fn get_url(&self) -> String {
-		match self {
-			ImageRepr::Short(url) => url.clone(),
-			ImageRepr::Full {
-				url,
-				raw_url,
-				featured,
-				title,
-				description,
-				created,
-				modified,
-				ordering,
-			} => url.clone(),
-		}
-	}
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -369,19 +350,19 @@ pub struct Dependency {
 }
 
 #[derive(Serialize, Debug, Clone)]
-pub struct ModrinthSearchRequest {
-	pub query: String,
+pub struct ModrinthSearchRequest<'a> {
+	pub query: &'a str,
 
-	pub facets: Vec<Vec<String>>,
+	pub facets: &'a Vec<Vec<String>>,
 
-	pub index: ModrinthSearchIndex,
+	pub index: &'a ModrinthSearchIndex,
 
 	pub offset: i32,
 
 	pub limit: i32,
 }
 
-impl ModrinthSearchRequest {
+impl<'a> ModrinthSearchRequest<'a> {
 	pub fn queries(&self) -> Vec<(&str, Cow<'_, str>)> {
 		let index_json = self
 			.index
@@ -389,12 +370,12 @@ impl ModrinthSearchRequest {
 			.unwrap()
 			.get_name()
 			.to_string();
-		let facets_json = serde_json::to_string(&self.facets).unwrap();
+		let facets_json = serde_json::to_string(self.facets).unwrap();
 		let offset = self.offset.to_string();
 		let limit = self.limit.to_string();
 
 		vec![
-			("query", Cow::Borrowed(&self.query)),
+			("query", Cow::Borrowed(self.query)),
 			("facets", Cow::Owned(facets_json)),
 			("index", Cow::Owned(index_json)),
 			("offset", Cow::Owned(offset)),

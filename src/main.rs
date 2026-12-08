@@ -49,14 +49,14 @@ use crate::{
 
 async fn run<L: for<'a> McLoader<'a> + Default>(
 	args: impl for<'b> app::IntoMcCtx<'b>,
-	conf: conf::Conf,
-	dirs: util::LauncherDirs,
+	conf: &'static conf::Conf,
+	dirs: &'static util::LauncherDirs,
 ) {
 	let mp = MultiProgress::new();
-	let ctx = args.into_ctx(conf, dirs, &mp);
+	let ctx = args.ctx(conf, dirs, &mp);
 	let mut loader = L::default();
 
-	loader.install(ctx.clone()).await;
+	loader.install(&ctx).await;
 
 	if !ctx.install_only {
 		loader.launch(ctx.into_launch(vec![], false));
@@ -65,15 +65,15 @@ async fn run<L: for<'a> McLoader<'a> + Default>(
 
 async fn run_tweak<L: for<'a> McLoader<'a> + Default>(
 	args: impl for<'b> app::IntoMcCtx<'b>,
-	conf: conf::Conf,
-	dirs: util::LauncherDirs,
+	conf: &'static conf::Conf,
+	dirs: &'static util::LauncherDirs,
 	tweak: &str,
 ) {
 	let mp = MultiProgress::new();
-	let ctx = args.into_ctx(conf, dirs, &mp);
+	let ctx = args.ctx(conf, dirs, &mp);
 	let mut loader = L::default();
 
-	loader.install(ctx.clone()).await;
+	loader.install(&ctx).await;
 
 	if !ctx.install_only {
 		loader.launch(ctx.into_launch(vec!["--tweakClass".to_string(), tweak.to_string()], true));
@@ -85,7 +85,7 @@ async fn main() {
 	let pdirs = ProjectDirs::from("me", "illia", "mc_cli").unwrap();
 	let dirs = util::LauncherDirs::from_pdirs(pdirs);
 
-	let conf: conf::Conf = {
+	let conf: &'static conf::Conf = Box::leak(Box::new(
 		if let Ok(conf) = std::fs::read_to_string(dirs.launcher_config()) {
 			match toml::from_str::<conf::Conf>(&conf) {
 				Ok(conf) => conf,
@@ -102,10 +102,9 @@ async fn main() {
 			let _ = std::fs::write(dirs.launcher_config(), txt);
 
 			conf
-		}
-	};
+		}));
 
-	let dirs = dirs.with_game_dir_mode(conf.game.game_dir_mode);
+	let dirs: &'static util::LauncherDirs = Box::leak(Box::new(dirs.with_game_dir_mode(conf.game.game_dir_mode)));
 
 	let app = app::App::parse();
 
@@ -138,9 +137,7 @@ async fn main() {
 		}
 
 		Subcommand::Install { mrpack } => {
-			let mp = MultiProgress::new();
-
-			mrpack::install(dirs, mp, mrpack).await;
+			mrpack::install(dirs, mrpack).await;
 		}
 
 		Subcommand::Modrinth { cmd } => {
@@ -155,19 +152,18 @@ async fn main() {
 		Subcommand::Open { target } => {
 			let kind = target.kind();
 
-			let dirs = match target.version_dir_name() {
-				Some(name) => {
-					let ver_dir = dirs.vers_dir().join(&name);
+			let version_dirs = target.version_dir_name().map(|name| {
+				let ver_dir = dirs.vers_dir().join(&name);
 
-					if !ver_dir.is_dir() {
-						ceprintln!("<r>version not installed: {}</>", name);
-						std::process::exit(-1);
-					}
-
-					dirs.with_version_dir(ver_dir)
+				if !ver_dir.is_dir() {
+					ceprintln!("<r>version not installed: {}</>", name);
+					std::process::exit(-1);
 				}
-				None => dirs,
-			};
+
+				dirs.clone().with_version_dir(ver_dir)
+			});
+
+			let dirs = version_dirs.as_ref().unwrap_or(dirs);
 
 			open::that(dirs.dir_for_target(kind)).unwrap()
 		}
@@ -215,7 +211,7 @@ async fn main() {
 			println!("{}", table.display().unwrap());
 		}
 		Subcommand::Java { action } => {
-			action.run(MultiProgress::new(), &conf, &dirs).await;
+			action.run(MultiProgress::new(), conf, dirs).await;
 		}
 	}
 }

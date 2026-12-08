@@ -60,7 +60,7 @@ impl<'a> Vanilla {
 				true
 			};
 
-			let name = lib.name.clone();
+			let name = &lib.name;
 
 			if should_download && let Some(ref artifact) = lib.downloads.artifact {
 				let path = Path::new(&artifact.path);
@@ -75,7 +75,8 @@ impl<'a> Vanilla {
 				let sha1 = artifact.sha1.clone();
 				let sem = Arc::clone(&lib_semaphore);
 				let name = name.clone();
-				let mp_clone = ctx.mp.clone();
+				let mp = ctx.mp.clone();
+				let verify_hashes = ctx.conf.downloads.verify_hashes;
 
 				tokio::fs::create_dir_all(&dir_path)
 					.await
@@ -85,15 +86,15 @@ impl<'a> Vanilla {
 					let _permit = sem.acquire().await.unwrap();
 
 					let file = util::download_async(
-						&mp_clone,
+						&mp,
 						&url,
 						&download_path,
-						format!("downloaded {}", name),
+						format!("downloaded {}", name)
 					)
 					.await
 					.expect("failed to download library");
 
-					if ctx.conf.downloads.verify_hashes
+					if verify_hashes
 						&& !fs::verify_sha1(&download_path, &sha1).await {
 						ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
 						std::process::exit(-1);
@@ -115,6 +116,7 @@ impl<'a> Vanilla {
 					let libs_clone = libs.to_path_buf();
 					let extract = lib.extract.clone();
 					let mp_clone = ctx.mp.clone();
+					let verify_hashes = ctx.conf.downloads.verify_hashes;
 					let name = name.clone();
 
 					tokio::fs::create_dir_all(&dir_path)
@@ -131,7 +133,7 @@ impl<'a> Vanilla {
 						.await
 						.expect("failed to download classifier lib");
 
-						if ctx.conf.downloads.verify_hashes
+						if verify_hashes
 							&& !fs::verify_sha1(&download_path, &sha1).await {
 							ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
 							std::process::exit(-1);
@@ -173,11 +175,11 @@ impl<'a> Vanilla {
 			}
 		}
 
-		// Wait for all downloads to complete
+		// wait for all downloads to complete
 		futures::future::join_all(download_tasks).await;
 	}
 
-	pub async fn fetch_assets(&self, ctx: McCtx<'a>, version_json: VanillaVersionJson) {
+	pub async fn fetch_assets(&self, ctx: &McCtx<'a>, version_json: VanillaVersionJson) {
 		let indexes_dir = ctx.dirs.indexes_dir();
 		let objects_dir = ctx.dirs.objects_dir();
 
@@ -208,7 +210,7 @@ impl<'a> Vanilla {
 			.map(|asset| {
 				let hash = asset.1.hash.clone();
 				let sem = Arc::clone(&semaphore);
-				let mp_clone = ctx.mp.clone();
+				let mp_clone = ctx.mp;
 				let sha1 = asset.1.hash.clone();
 				let name = asset.0;
 				let objects_dir = objects_dir.clone();
@@ -273,8 +275,8 @@ impl<'a> Vanilla {
 }
 
 impl<'a> McLoader<'a> for Vanilla {
-	async fn install(&mut self, ctx: McCtx<'a>) {
-		mem::check_if_valid(ctx.limit.clone());
+	async fn install(&mut self, ctx: &'a McCtx<'a>) {
+		mem::check_if_valid(ctx.limit);
 
 		let manifest_txt = util::download_text_no_save_async(
 			ctx.mp,
@@ -288,25 +290,24 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		let version =
 			ctx.opt_version
-				.clone()
-				.unwrap_or(if ctx.conf.downloads.default_to_snapshot {
-					manifest.latest.snapshot.clone()
+				.unwrap_or_else(|| if ctx.conf.downloads.default_to_snapshot {
+					&manifest.latest.snapshot
 				} else {
-					manifest.latest.release.clone()
+					&manifest.latest.release
 				});
 
 		let vers = ctx.dirs.vers_dir();
 
-		let binding = vers.join(version.as_str());
+		let binding = vers.join(version);
 		let ver = ctx.version_dir.unwrap_or(&binding);
 
 		self.ver_dir = Some(ver.to_path_buf());
 
 		let libs = ver.join("libs");
 
-		util::create_ver_dirs(ver.to_path_buf());
+		util::create_ver_dirs(ver);
 
-		let ver_url = schema::get_ver_json_url(manifest, version.clone());
+		let ver_url = schema::get_ver_json_url(&manifest, version);
 
 		let ver_json_path = ver.join("version.json");
 		let client_jar_path = ver.join("client.jar");
@@ -314,12 +315,9 @@ impl<'a> McLoader<'a> for Vanilla {
 		let text = if ver_json_path.is_file() {
 			std::fs::read_to_string(ver_json_path).expect("failed to read version.json")
 		} else {
-			println!("{}", ver_url);
-			println!("{:?}", ver_json_path);
-
 			util::download_text_async(
 				ctx.mp,
-				ver_url.as_str(),
+				ver_url,
 				&ver_json_path,
 				"downloaded version.json".to_owned(),
 			)
@@ -338,7 +336,7 @@ impl<'a> McLoader<'a> for Vanilla {
 		self.json = Some(version_json.clone());
 
 		// download minecraft jar
-		let client_url = version_json.downloads.client.url.clone();
+		let client_url = &version_json.downloads.client.url;
 
 		if !client_jar_path.is_file() {
 			let _ = util::download_async(
@@ -363,9 +361,9 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		if !ctx.conf.java.use_system {
 			let java_home = java::fetch_java(
-				ctx.conf.clone(),
+				ctx.conf,
 				ctx.mp,
-				&ctx.dirs,
+				ctx.dirs,
 				&version_json.java_version,
 			)
 			.await;
@@ -510,7 +508,7 @@ impl<'a> McLoader<'a> for Vanilla {
 					schema::VanillaGameArgument::String(arg) => game_args.push(arg),
 					schema::VanillaGameArgument::ArgWithRule { rules, value } => {
 						for rule in &rules {
-							if schema::matches_arg_rule(features.clone(), rule) {
+							if schema::matches_arg_rule(&features, rule) {
 								match value {
 									schema::VanillaGameArgumentValue::String(ref val) => {
 										game_args.push(val.clone());
@@ -524,7 +522,7 @@ impl<'a> McLoader<'a> for Vanilla {
 					}
 				}
 			}
-		} else if let Some(minecraft_arguments) = json.minecraft_arguments.clone() {
+		} else if let Some(minecraft_arguments) = &json.minecraft_arguments {
 			let args = minecraft_arguments
 				.split(' ')
 				.map(|s| s.to_owned())

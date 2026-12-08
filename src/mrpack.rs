@@ -5,6 +5,7 @@ use std::{
 };
 
 use color_print::ceprintln;
+use indicatif::MultiProgress;
 
 use crate::{fs, util::{self, LauncherDirs}};
 
@@ -54,7 +55,9 @@ pub struct MrpackIndexJson {
 	pub files: Vec<MrpackFile>,
 }
 
-pub async fn install(dirs: LauncherDirs, mp: indicatif::MultiProgress, mrpack: PathBuf) {
+pub async fn install(dirs: &LauncherDirs, mrpack: PathBuf) {
+	let mp = MultiProgress::new();
+
 	let contents = match std::fs::read(mrpack) {
 		Ok(mrpack) => mrpack,
 		Err(e) => {

@@ -101,10 +101,15 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 		serde_json::from_str(&loader_json).expect("failed to parse loader JSON");
 
 	for lib in &parsed_json.libraries.common {
-		let path_from_maven = version::maven_to_path(lib.name.clone());
+		let path_from_maven = version::maven_to_path(&lib.name);
+
 		let path = format!("{}{}", lib.url, path_from_maven);
-		let lib_path = ver.join("libs").join(path_from_maven.clone());
-		let _ = std::fs::create_dir_all(lib_path.clone().parent().unwrap());
+		let lib_path = ver.join("libs").join(path_from_maven);
+
+		tokio::fs::create_dir_all(lib_path.parent().unwrap())
+			.await
+			.unwrap_or_default();
+
 		let _ = util::download_async(
 			mp,
 			path.as_str(),
@@ -118,10 +123,15 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 	println!("downloaded common libs...");
 
 	for lib in &parsed_json.libraries.server {
-		let path_from_maven = version::maven_to_path(lib.name.clone());
+		let path_from_maven = version::maven_to_path(&lib.name);
+
 		let path = format!("{}{}", lib.url, path_from_maven);
-		let lib_path = ver.join("libs").join(path_from_maven.clone());
-		let _ = std::fs::create_dir_all(lib_path.clone().parent().unwrap());
+		let lib_path = ver.join("libs").join(path_from_maven);
+
+		tokio::fs::create_dir_all(lib_path.parent().unwrap())
+			.await
+			.unwrap_or_default();
+
 		let _ = util::download_async(
 			mp,
 			path.as_str(),
@@ -135,13 +145,18 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 	println!("downloaded server libs...");
 
 	for lib in &parsed_json.libraries.client {
-		let path_from_maven = version::maven_to_path(lib.name.clone());
+		let path_from_maven = version::maven_to_path(&lib.name);
+
 		let path = format!("{}{}", lib.url, path_from_maven);
-		let lib_path = ver.join("libs").join(path_from_maven.clone());
-		let _ = std::fs::create_dir_all(lib_path.clone().parent().unwrap());
+		let lib_path = ver.join("libs").join(path_from_maven);
+
+		tokio::fs::create_dir_all(lib_path.parent().unwrap())
+			.await
+			.unwrap_or_default();
+
 		let _ = util::download_async(
 			mp,
-			path.as_str(),
+			&path,
 			&lib_path,
 			"downloaded client lib jar".to_owned(),
 		)
@@ -203,7 +218,7 @@ pub async fn intermediary(mp: &MultiProgress, version: &FabricVersion, ver: &Pat
 		false
 	});
 
-	let maven_path = version::maven_to_path(intermediary.maven.clone());
+	let maven_path = version::maven_to_path(&intermediary.maven);
 	let maven_path_with_domain = format!("{}{}", maven, maven_path);
 	dbg_dev!(&maven_path_with_domain);
 	let _ = util::download_async(

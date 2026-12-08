@@ -20,7 +20,7 @@ pub struct McArchiveMod {
 	pub mod_versions: Vec<McArchiveModVersion>,
 }
 
-pub fn maven_to_path(coords: String) -> String {
+pub fn maven_to_path(coords: &str) -> String {
 	let parts: Vec<&str> = coords.split(':').collect();
 
 	if parts.len() != 3 {

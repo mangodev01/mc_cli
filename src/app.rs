@@ -48,20 +48,20 @@ pub struct AgentLoaderLaunchArgs {
 }
 
 pub(crate) trait IntoMcCtx<'a> {
-	fn into_ctx(self, conf: conf::Conf, dirs: LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a>;
+	fn ctx(&'a self, conf: &'static conf::Conf, dirs: &'static LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a>;
 }
 
 impl<'a> IntoMcCtx<'a> for LaunchArgs {
-	fn into_ctx(self, conf: conf::Conf, dirs: LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
+	fn ctx(&'a self, conf: &'static conf::Conf, dirs: &'static LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
 		McCtx {
 			conf,
 			dirs,
 			mp,
-			opt_version: self.version,
+			opt_version: self.version.as_deref(),
 			opt_loader_version: None,
-			limit: self.mem,
+			limit: &self.mem,
 			version_dir: None,
-			username: self.username,
+			username: &self.username,
 			javaagent: false,
 			install_only: self.install_only
 		}
@@ -69,16 +69,16 @@ impl<'a> IntoMcCtx<'a> for LaunchArgs {
 }
 
 impl<'a> IntoMcCtx<'a> for JavaagentLaunchArgs {
-	fn into_ctx(self, conf: conf::Conf, dirs: LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
+	fn ctx(&'a self, conf: &'static conf::Conf, dirs: &'static LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
 		McCtx {
 			conf,
 			dirs,
 			mp,
-			opt_version: self.launch.version,
+			opt_version: self.launch.version.as_deref(),
 			opt_loader_version: None,
-			limit: self.launch.mem,
+			limit: &self.launch.mem,
 			version_dir: None,
-			username: self.launch.username,
+			username: &self.launch.username,
 			javaagent: true,
 			install_only: self.launch.install_only
 		}
@@ -86,16 +86,16 @@ impl<'a> IntoMcCtx<'a> for JavaagentLaunchArgs {
 }
 
 impl<'a> IntoMcCtx<'a> for LoaderLaunchArgs {
-	fn into_ctx(self, conf: conf::Conf, dirs: LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
+	fn ctx(&'a self, conf: &'static conf::Conf, dirs: &'static LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
 		McCtx {
 			conf,
 			dirs,
 			mp,
-			opt_version: self.launch.version,
-			opt_loader_version: self.loader_version,
-			limit: self.launch.mem,
+			opt_version: self.launch.version.as_deref(),
+			opt_loader_version: self.loader_version.as_deref(),
+			limit: &self.launch.mem,
 			version_dir: None,
-			username: self.launch.username,
+			username: &self.launch.username,
 			javaagent: false,
 			install_only: self.launch.install_only
 		}
@@ -103,16 +103,16 @@ impl<'a> IntoMcCtx<'a> for LoaderLaunchArgs {
 }
 
 impl<'a> IntoMcCtx<'a> for AgentLoaderLaunchArgs {
-	fn into_ctx(self, conf: conf::Conf, dirs: LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
+	fn ctx(&'a self, conf: &'static conf::Conf, dirs: &'static LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
 		McCtx {
 			conf,
 			dirs,
 			mp,
-			opt_version: self.launch.launch.version,
-			opt_loader_version: self.launch.loader_version,
-			limit: self.launch.launch.mem,
+			opt_version: self.launch.launch.version.as_deref(),
+			opt_loader_version: self.launch.loader_version.as_deref(),
+			limit: &self.launch.launch.mem,
 			version_dir: None,
-			username: self.launch.launch.username,
+			username: &self.launch.launch.username,
 			javaagent: true,
 			install_only: self.launch.launch.install_only
 		}
@@ -349,14 +349,14 @@ impl OpenTarget {
 
 #[derive(Debug, Clone)]
 pub struct McCtx<'a> {
-	pub conf: conf::Conf,
-	pub dirs: LauncherDirs,
+	pub conf: &'static conf::Conf,
+	pub dirs: &'static LauncherDirs,
 	pub mp: &'a MultiProgress,
-	pub opt_version: Option<String>,
-	pub opt_loader_version: Option<String>,
-	pub limit: String,
+	pub opt_version: Option<&'a str>,
+	pub opt_loader_version: Option<&'a str>,
+	pub limit: &'a str,
 	pub version_dir: Option<&'a Path>,
-	pub username: String,
+	pub username: &'a str,
 	pub javaagent: bool,
 	pub install_only: bool
 }
@@ -376,10 +376,10 @@ pub struct McLaunchCtx {
 impl<'a> McCtx<'a> {
 	pub fn into_launch(self, extra_game_args: Vec<String>, launchwrapper: bool) -> McLaunchCtx {
 		McLaunchCtx {
-			conf: self.conf,
-			dirs: self.dirs,
-			limit: self.limit,
-			username: self.username,
+			conf: self.conf.clone(),
+			dirs: self.dirs.clone(),
+			limit: self.limit.to_string(),
+			username: self.username.to_string(),
 			javaagent: self.javaagent,
 			extra_game_args,
 			extra_classpath: vec![],
@@ -389,7 +389,7 @@ impl<'a> McCtx<'a> {
 }
 
 pub trait McLoader<'a> {
-	async fn install(&mut self, ctx: McCtx<'a>);
+	async fn install(&mut self, ctx: &'a McCtx<'a>);
 
 	fn launch(&self, ctx: McLaunchCtx);
 

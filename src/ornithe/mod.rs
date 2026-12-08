@@ -12,7 +12,9 @@ use crate::{
 pub mod schema;
 
 impl<'a> McLoader<'a> for Ornithe {
-	async fn install(&mut self, ctx: McCtx<'a>) {
+	async fn install(&mut self, ctx: &'a McCtx<'a>) {
+		mem::check_if_valid(ctx.limit);
+
 		let game_versions = util::download_text_no_save_async(
 			ctx.mp,
 			&Self::game_versions(),
@@ -26,7 +28,7 @@ impl<'a> McLoader<'a> for Ornithe {
 		let ver = if let Some(version) = ctx.opt_version {
 			get_ver(versions, version)
 		} else {
-			versions.first().unwrap().clone()
+			versions.into_iter().next().unwrap()
 		};
 
 		let loader_versions_json =
@@ -46,42 +48,32 @@ impl<'a> McLoader<'a> for Ornithe {
 
 		let (loader_version, loader_build) = (loader.version.as_str(), loader.build);
 
-		if !mem::is_valid(ctx.limit.clone()) {
-			eprintln!("Invalid memory limit");
-			std::process::exit(-1);
-		}
-
-		if !mem::can_use(ctx.limit.clone()) {
-			eprintln!("memory limit exceeds the max");
-			std::process::exit(-1);
-		}
-
 		println!(
 			"launching ornithe {}-{} build {} with memory limit {} and username {}",
 			ver.version, loader_version, loader_build, ctx.limit, ctx.username
 		);
 
 		let vers = ctx.dirs.vers_dir();
-		let ver_path = vers.join(format!("ornithe-{}", ver.version.clone()));
+		let ver_path = vers.join(format!("ornithe-{}", ver.version));
 
-		util::create_ver_dirs(ver_path.clone());
+		util::create_ver_dirs(&ver_path);
 
 		let mut vanilla = Vanilla::default();
 
 		let ctx = McCtx {
 			conf: ctx.conf,
 			mp: ctx.mp,
-			opt_version: Some(ver.version.clone()),
-			limit: ctx.limit.clone(),
+			opt_version: Some(&ver.version),
+			limit: ctx.limit,
 			version_dir: Some(&ver_path),
-			username: ctx.username.clone(),
+			username: ctx.username,
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
 			opt_loader_version: None,
 			install_only: ctx.install_only
 		};
 
-		vanilla.install(ctx.clone()).await;
+		vanilla.install(&ctx).await;
 
 		let parsed_json = fabric_like::down::<Ornithe>(
 			ctx.mp,

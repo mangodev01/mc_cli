@@ -58,7 +58,7 @@ fn zip_dir(src_dir: &Path, dst_file: &Path) -> std::io::Result<()> {
 }
 
 impl<'a> McLoader<'a> for Risugami {
-	async fn install(&mut self, ctx: McCtx<'a>) {
+	async fn install(&mut self, ctx: &'a McCtx<'a>) {
 		let versions_json_text = util::download_text_no_save_async(
 			ctx.mp,
 			RISUGAMI_VERSIONS,
@@ -71,7 +71,7 @@ impl<'a> McLoader<'a> for Risugami {
 		let versions = versions_json.mod_versions;
 
 		let version = match ctx.opt_version {
-			Some(ref v) => versions.iter().find(|x| x.name == *v),
+			Some(v) => versions.iter().find(|x| x.name == v),
 			None => Some(&versions[0]),
 		};
 
@@ -87,13 +87,12 @@ impl<'a> McLoader<'a> for Risugami {
 		};
 
 		let files = &version.files;
-		let modloader_archive_url = files[0].archive_url.clone().unwrap_or_else(|| {
-			format!(
-				"http://b2.mcarchive.net/file/mcarchive/{}/{}",
-				files[0].sha256,
-				urlencoding::encode(&files[0].name)
-			)
-		});
+		let modloader_archive_url = files[0].archive_url.as_deref().map_or_else(|| format!(
+			"http://b2.mcarchive.net/file/mcarchive/{}/{}",
+			files[0].sha256,
+			urlencoding::encode(&files[0].name)
+		), |url| url.to_owned());
+
 		let modloader_archive = util::download_no_save_async(
 			ctx.mp,
 			&modloader_archive_url,
@@ -130,17 +129,17 @@ impl<'a> McLoader<'a> for Risugami {
 		let ctx = McCtx {
 			conf: ctx.conf,
 			mp: ctx.mp,
-			opt_version: Some(version.name.clone()),
-			limit: ctx.limit.clone(),
+			opt_version: Some(&version.name),
+			limit: ctx.limit,
 			version_dir: Some(&risugami_dir),
-			username: ctx.username.clone(),
+			username: ctx.username,
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
 			opt_loader_version: None,
 			install_only: ctx.install_only
 		};
 
-		vanilla.install(ctx.clone()).await;
+		vanilla.install(&ctx).await;
 
 		self.java_exec = vanilla.java_exec;
 
@@ -212,7 +211,7 @@ impl<'a> McLoader<'a> for Risugami {
 		let json: VanillaVersionJson =
 			serde_json::from_str(&text).expect("failed to parse version json");
 
-		let mut vanilla = Vanilla::new(Some(json), Some(ver_dir.clone()), String::new(), false);
+		let mut vanilla = Vanilla::new(Some(json), Some(ver_dir.to_owned()), String::new(), false);
 
 		vanilla.java_exec = self.java_exec.clone();
 

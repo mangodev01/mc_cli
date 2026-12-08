@@ -1,5 +1,6 @@
 use std::{collections::HashMap, path::PathBuf};
 
+use color_print::ceprintln;
 use serde::Deserialize;
 
 use crate::java;
@@ -168,11 +169,11 @@ pub struct Vanilla {
 
 pub fn matches_os_rule(rule: &VanillaRule) -> bool {
 	let mut matches_rule: bool = false;
-	let os = &rule.os;
-	if os.is_none() {
+	let Some(os) = &rule.os else {
 		return true;
-	}
-	match os.clone().unwrap().clone() {
+	};
+
+	match os {
 		Os::Name { name } => {
 			let os = get_os();
 			if name == os {
@@ -199,12 +200,14 @@ pub fn matches_os_rule(rule: &VanillaRule) -> bool {
 	matches_rule && rule.action == "allow"
 }
 
-pub fn matches_arg_rule(features: HashMap<String, bool>, rule: &VanillaRule) -> bool {
-	if rule.features.is_none() {
+pub fn matches_arg_rule(features: &HashMap<String, bool>, rule: &VanillaRule) -> bool {
+	let Some(rule_features) = &rule.features else {
 		return true;
-	}
+	};
+
 	let matches_rule: bool =
-		hashmap_contains::<String, bool>(&features, &rule.features.clone().unwrap().0);
+		hashmap_contains::<String, bool>(features, &rule_features.0);
+
 	matches_rule && rule.action == "allow"
 }
 
@@ -287,19 +290,14 @@ pub fn get_arch() -> &'static str {
 	}
 }
 
-pub fn get_ver_json_url(manifest: VanillaManifest, version: String) -> String {
-	let mut found = false;
-	let mut url = "".to_owned();
-	manifest.versions.iter().any(|item| {
-		found = item.id.trim() == version.trim();
-		if found {
-			url = item.url.clone();
-		}
-		found
-	});
-	if !found {
-		eprintln!("FATAL: The specified version does not exist.");
-		std::process::exit(-1);
-	};
-	url
+pub fn get_ver_json_url<'a>(manifest: &'a VanillaManifest, version: &'a str) -> &'a str {
+	manifest.versions
+		.iter()
+		.find(|&ver| ver.id == version)
+		.unwrap_or_else(|| {
+			ceprintln!("<r>version {} not found, terminating...</>", version);
+			std::process::exit(-1);
+		})
+		.url
+		.as_str()
 }

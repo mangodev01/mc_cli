@@ -18,7 +18,9 @@ use crate::{
 pub mod schema;
 
 impl<'a> McLoader<'a> for schema::Quilt {
-	async fn install(&mut self, ctx: McCtx<'a>) {
+	async fn install(&mut self, ctx: &'a McCtx<'a>) {
+		mem::check_if_valid(ctx.limit);
+
 		let game_versions = util::download_text_no_save_async(
 			ctx.mp,
 			&Self::game_versions(),
@@ -32,7 +34,7 @@ impl<'a> McLoader<'a> for schema::Quilt {
 		let ver = if let Some(version) = ctx.opt_version {
 			fabric::get_ver(versions, version)
 		} else {
-			versions.first().unwrap().clone()
+			versions.into_iter().next().unwrap()
 		};
 
 		let loader_versions_json =
@@ -52,32 +54,22 @@ impl<'a> McLoader<'a> for schema::Quilt {
 
 		let (loader_version, loader_build) = (loader.version.as_str(), loader.build);
 
-		if !mem::is_valid(ctx.limit.clone()) {
-			eprintln!("invalid memory limit");
-			std::process::exit(-1);
-		}
-
-		if !mem::can_use(ctx.limit.clone()) {
-			eprintln!("memory limit exceeds the max");
-			std::process::exit(-1);
-		}
-
 		println!(
 			"launching quilt {}-{} build {} with memory limit {} and username {}",
 			ver.version, loader_version, loader_build, ctx.limit, ctx.username
 		);
 
 		let vers = ctx.dirs.vers_dir();
-		let ver_path = vers.join(format!("quilt-{}", ver.version.clone()));
+		let ver_path = vers.join(format!("quilt-{}", ver.version));
 
-		util::create_ver_dirs(ver_path.clone());
+		util::create_ver_dirs(&ver_path);
 
 		let mut vanilla = Vanilla::default();
 
 		let ctx = McCtx {
 			conf: ctx.conf,
 			mp: ctx.mp,
-			opt_version: Some(ver.version.clone()),
+			opt_version: Some(&ver.version),
 			opt_loader_version: None,
 			limit: ctx.limit,
 			version_dir: Some(&ver_path),
@@ -87,7 +79,7 @@ impl<'a> McLoader<'a> for schema::Quilt {
 			install_only: ctx.install_only
 		};
 
-		vanilla.install(ctx.clone()).await;
+		vanilla.install(&ctx).await;
 
 		// TODO: make it an option
 		let parsed_json = fabric_like::down::<Quilt>(

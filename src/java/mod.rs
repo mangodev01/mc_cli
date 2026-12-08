@@ -102,7 +102,7 @@ async fn remove_java(
 }
 
 async fn install_java(
-	conf: conf::Conf,
+	conf: &conf::Conf,
 	mp: &MultiProgress,
 	dirs: &LauncherDirs,
 	ver: &VanillaJavaVersion,
@@ -210,7 +210,8 @@ async fn install_java(
 				);
 			}
 		} else if let schema::VanillaJavaVersionEntry::Link { target } = entry {
-			links.push((dest.clone(), dest.join(target)));
+			let link = dest.join(target);
+			links.push((dest, link));
 		}
 	}
 
@@ -219,7 +220,7 @@ async fn install_java(
 			.await
 			.unwrap_or_default();
 
-		if let Err(e) = fs::symlink(target.clone(), dest.clone()) {
+		if let Err(e) = fs::symlink(&target, &dest) {
 			ceprintln!(
 				"<y>failed to link {} to {}: {}</>",
 				dest.to_string_lossy(),
@@ -234,7 +235,7 @@ async fn install_java(
 
 /// fetch java, returns the JAVA_HOME of the installed java runtime
 pub async fn fetch_java(
-	conf: conf::Conf,
+	conf: &conf::Conf,
 	mp: &MultiProgress,
 	dirs: &LauncherDirs,
 	java_version: &JavaVersion,

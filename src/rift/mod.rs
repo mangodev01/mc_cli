@@ -1,5 +1,6 @@
 use std::{fs, path::Path};
 
+use color_print::ceprintln;
 use indicatif::MultiProgress;
 
 use crate::{
@@ -11,22 +12,21 @@ pub mod schema;
 const MAVEN_CENTRAL: &str = "https://repo1.maven.org/maven2";
 const RIFT_MAVEN2: &str = "https://web.archive.org/web/20210617061739/https://dimdev.org/maven";
 
-pub fn get_ver(versions: Vec<String>, version: String) -> String {
-	let mut found = String::new();
-
-	versions.iter().any(|ver| {
-		found = ver.clone();
-
-		ver == &version
-	});
-
-	found
+pub fn get_ver<'a>(versions: &'a [String], version: &'a str) -> &'a str {
+	versions
+		.iter()
+		.find(|&ver| ver == version)
+		.unwrap_or_else(|| {
+			ceprintln!("<r>version {} not found, terminating...</>", version);
+			std::process::exit(-1);
+		})
+		.as_str()
 }
 
 impl Rift {
 	async fn download_dep(mp: &MultiProgress, dep: &MavenPomDependency, libs_dir: &Path) {
 		let coord = dep.coord();
-		let path = version::maven_to_path(coord.clone());
+		let path = version::maven_to_path(&coord);
 
 		let url = if dep.group_id == "org.dimdev" {
 			format!("{}/{}", RIFT_MAVEN2, path)
@@ -52,7 +52,7 @@ impl Rift {
 }
 
 impl<'a> McLoader<'a> for Rift {
-	async fn install(&mut self, ctx: McCtx<'a>) {
+	async fn install(&mut self, ctx: &'a McCtx<'a>) {
 		let meta_txt = util::download_text_no_save_async(
 			ctx.mp,
 			&Self::loader_versions(),
@@ -76,9 +76,9 @@ impl<'a> McLoader<'a> for Rift {
 			.version;
 
 		let ver = if let Some(version) = ctx.opt_version {
-			get_ver(versions.clone(), version)
+			get_ver(&versions, version)
 		} else {
-			versions.last().unwrap().clone()
+			versions.last().unwrap()
 		};
 
 		let base_url = format!("{}/com/github/chocohead/rift/{}", Self::maven(), ver);
@@ -105,7 +105,7 @@ impl<'a> McLoader<'a> for Rift {
 		let lib_path = ver_path.join("libs");
 		let jar_path = ver_path.join("rift.jar");
 
-		util::create_ver_dirs(ver_path.clone());
+		util::create_ver_dirs(&ver_path);
 
 		pom.dependencies.dependency.push(MavenPomDependency {
 			group_id: "org.ow2.asm".to_string(),
@@ -132,17 +132,16 @@ impl<'a> McLoader<'a> for Rift {
 			}
 		};
 
-		self.ver_dir = Some(ver_path.clone());
 		self.main_class = "net.minecraft.launchwrapper.Launch".to_string();
 
 		let mut vanilla = Vanilla::default();
 
 		// TODO: 1.13.1 and 1.13.2
-		let v_ctx = McCtx {
+		let ctx = McCtx {
 			conf: ctx.conf,
 			dirs: ctx.dirs,
 			mp: ctx.mp,
-			opt_version: Some("1.13".to_string()),
+			opt_version: Some("1.13"),
 			opt_loader_version: None,
 			limit: ctx.limit,
 			version_dir: Some(&ver_path),
@@ -151,8 +150,9 @@ impl<'a> McLoader<'a> for Rift {
 			install_only: ctx.install_only
 		};
 
-		vanilla.install(v_ctx).await;
+		vanilla.install(&ctx).await;
 
+		self.ver_dir = Some(ver_path);
 		self.java_exec = vanilla.java_exec;
 	}
 
@@ -164,7 +164,7 @@ impl<'a> McLoader<'a> for Rift {
 			std::process::exit(-1);
 		};
 
-		let mut ctx = ctx.clone();
+		let mut ctx = ctx;
 
 		ctx.extra_classpath.push(ver_dir.join("rift.jar"));
 

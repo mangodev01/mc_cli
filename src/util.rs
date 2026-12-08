@@ -438,6 +438,6 @@ pub fn resolve_game_dir(dirs: LauncherDirs, ver_dir: PathBuf, conf: conf::Conf) 
 		.game_dir()
 }
 
-pub fn create_ver_dirs(ver: PathBuf) {
+pub fn create_ver_dirs(ver: &Path) {
 	let _ = std::fs::create_dir_all(ver.join("libs"));
 }

@@ -1,5 +1,5 @@
 use color_print::cprintln;
-use std::str::FromStr;
+use std::{borrow::Cow, str::FromStr};
 
 use crate::util::LauncherDirs;
 
@@ -189,7 +189,7 @@ impl VersionSpec {
 }
 
 impl ModrinthCmd {
-	pub async fn handle(&self, dirs: LauncherDirs) -> Result<(), Box<dyn std::error::Error>> {
+	pub async fn handle(&self, dirs: &'static LauncherDirs) -> Result<(), Box<dyn std::error::Error>> {
 		let client = util::client();
 
 		match &self.action {
@@ -201,14 +201,14 @@ impl ModrinthCmd {
 				index,
 			} => {
 				let req = schema::ModrinthSearchRequest {
-					query: query.clone(),
-					facets: super::parse_facets(
-						self.kind.clone(),
-						version.clone(),
-						loader.clone(),
-						category.clone(),
+					query,
+					facets: &super::parse_facets(
+						&self.kind,
+						version,
+						loader,
+						category,
 					),
-					index: index.clone(),
+					index,
 					offset: 0,
 					limit: 100,
 				};
@@ -230,14 +230,14 @@ impl ModrinthCmd {
 						.iter()
 						.filter(|group| !group.is_empty())
 						.map(|group| match group.as_slice() {
-							[one] => one.clone(),
-							many => format!("({})", many.join(" || ")),
+							[one] => Cow::Borrowed(one.as_str()),
+							many => Cow::Owned(format!("({})", many.join(" || "))),
 						})
 						.collect::<Vec<_>>()
 						.join(" && ")
 				}
 
-				let facets = format_facets(&req.facets);
+				let facets = format_facets(req.facets);
 
 				println!("found {} projects that match {}", res.total_hits, facets);
 
@@ -261,10 +261,10 @@ impl ModrinthCmd {
 				super::install(
 					&self.kind,
 					client,
-					dirs,
+					dirs.clone(),
 					slug,
 					game_version,
-					loader.clone(),
+					loader.as_ref(),
 					*yes
 				)
 				.await?;
