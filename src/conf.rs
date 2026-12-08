@@ -55,15 +55,15 @@ pub struct DownloadsConf {
 
 fn deserialize_min_one<'de, D>(deserializer: D) -> Result<usize, D::Error>
 where
-    D: serde::Deserializer<'de>,
+	D: serde::Deserializer<'de>,
 {
-    let value = usize::deserialize(deserializer)?;
+	let value = usize::deserialize(deserializer)?;
 
-    if value < 1 {
-        return Err(serde::de::Error::custom("must be at least 1"));
-    }
+	if value < 1 {
+		return Err(serde::de::Error::custom("must be at least 1"));
+	}
 
-    Ok(value)
+	Ok(value)
 }
 
 impl Default for GameConf {
@@ -79,7 +79,7 @@ impl Default for DownloadsConf {
 		Self {
 			verify_hashes: false,
 			default_to_snapshot: true,
-			max_concurrent_downloads: 8
+			max_concurrent_downloads: 8,
 		}
 	}
 }

@@ -1,4 +1,7 @@
-use std::{collections::{BTreeMap, HashMap}, fmt::Display};
+use std::{
+	collections::{BTreeMap, HashMap},
+	fmt::Display,
+};
 
 use color_print::{ceprintln, cprintln};
 use indicatif::MultiProgress;
@@ -58,35 +61,35 @@ pub struct JavaVersion {
 #[derive(clap::ValueEnum, Deserialize, Debug, Clone)]
 #[serde(rename_all = "kebab-case")]
 pub enum JavaComponent {
-    JavaRuntimeAlpha,
-    JavaRuntimeBeta,
-    JavaRuntimeDelta,
-    JavaRuntimeEpsilon,
-    JavaRuntimeGamma,
-    JavaRuntimeGammaSnapshot,
-    JreLegacy,
-    MinecraftJavaExe
+	JavaRuntimeAlpha,
+	JavaRuntimeBeta,
+	JavaRuntimeDelta,
+	JavaRuntimeEpsilon,
+	JavaRuntimeGamma,
+	JavaRuntimeGammaSnapshot,
+	JreLegacy,
+	MinecraftJavaExe,
 }
 
 impl Display for JavaComponent {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            JavaComponent::JavaRuntimeAlpha => write!(f, "java-runtime-alpha"),
-            JavaComponent::JavaRuntimeBeta => write!(f, "java-runtime-beta"),
-            JavaComponent::JavaRuntimeDelta => write!(f, "java-runtime-delta"),
-            JavaComponent::JavaRuntimeEpsilon => write!(f, "java-runtime-epsilon"),
-            JavaComponent::JavaRuntimeGamma => write!(f, "java-runtime-gamma"),
-            JavaComponent::JavaRuntimeGammaSnapshot => write!(f, "java-runtime-gamma-snapshot"),
-            JavaComponent::JreLegacy => write!(f, "jre-legacy"),
-            JavaComponent::MinecraftJavaExe => write!(f, "minecraft-java-exe"),
-        }
-    }
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		match self {
+			JavaComponent::JavaRuntimeAlpha => write!(f, "java-runtime-alpha"),
+			JavaComponent::JavaRuntimeBeta => write!(f, "java-runtime-beta"),
+			JavaComponent::JavaRuntimeDelta => write!(f, "java-runtime-delta"),
+			JavaComponent::JavaRuntimeEpsilon => write!(f, "java-runtime-epsilon"),
+			JavaComponent::JavaRuntimeGamma => write!(f, "java-runtime-gamma"),
+			JavaComponent::JavaRuntimeGammaSnapshot => write!(f, "java-runtime-gamma-snapshot"),
+			JavaComponent::JreLegacy => write!(f, "jre-legacy"),
+			JavaComponent::MinecraftJavaExe => write!(f, "minecraft-java-exe"),
+		}
+	}
 }
 
 impl Display for JavaVersion {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		write!(f, "{}-{}", self.component, self.major_version)
-    }
+	}
 }
 
 impl VanillaPlatformJavaVersions {
@@ -110,20 +113,26 @@ impl VanillaPlatformJavaVersions {
 		})
 	}
 
-    pub fn all(self) -> BTreeMap<String, Vec<VanillaJavaVersion>> {
-        let mut tree = BTreeMap::new();
+	pub fn all(self) -> BTreeMap<String, Vec<VanillaJavaVersion>> {
+		let mut tree = BTreeMap::new();
 
-        tree.insert("java-runtime-alpha".to_string(), self.java_runtime_alpha);
-        tree.insert("java-runtime-beta".to_string(), self.java_runtime_beta);
-        tree.insert("java-runtime-delta".to_string(), self.java_runtime_delta);
-        tree.insert("java-runtime-epsilon".to_string(), self.java_runtime_epsilon);
-        tree.insert("java-runtime-gamma".to_string(), self.java_runtime_gamma);
-        tree.insert("java-runtime-gamma-snapshot".to_string(), self.java_runtime_gamma_snapshot);
-        tree.insert("jre-legacy".to_string(), self.jre_legacy);
-        tree.insert("minecraft-java-exe".to_string(), self.minecraft_java_exe);
+		tree.insert("java-runtime-alpha".to_string(), self.java_runtime_alpha);
+		tree.insert("java-runtime-beta".to_string(), self.java_runtime_beta);
+		tree.insert("java-runtime-delta".to_string(), self.java_runtime_delta);
+		tree.insert(
+			"java-runtime-epsilon".to_string(),
+			self.java_runtime_epsilon,
+		);
+		tree.insert("java-runtime-gamma".to_string(), self.java_runtime_gamma);
+		tree.insert(
+			"java-runtime-gamma-snapshot".to_string(),
+			self.java_runtime_gamma_snapshot,
+		);
+		tree.insert("jre-legacy".to_string(), self.jre_legacy);
+		tree.insert("minecraft-java-exe".to_string(), self.minecraft_java_exe);
 
-        tree
-    }
+		tree
+	}
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -183,19 +192,17 @@ pub struct VanillaJavaVersionManifest {
 
 #[derive(clap::Subcommand, Debug)]
 pub enum JavaCommand {
-    #[clap(alias = "i")]
+	#[clap(alias = "i")]
 	Install(JavaVersion),
 
-    #[clap(alias = "u")]
+	#[clap(alias = "u")]
 	Uninstall(JavaVersion),
 
-    #[clap(aliases = &["l", "ls"])]
+	#[clap(aliases = &["l", "ls"])]
 	List,
 
-    #[clap(alias = "a")]
-	All {
-        component: Option<JavaComponent>
-    },
+	#[clap(alias = "a")]
+	All { component: Option<JavaComponent> },
 }
 
 impl JavaCommand {
@@ -221,7 +228,7 @@ impl JavaCommand {
 			JavaCommand::List => {
 				super::list_java(dirs).await;
 			}
-			JavaCommand::All { component }=> {
+			JavaCommand::All { component } => {
 				super::all_java(&mp, component).await;
 			}
 		}

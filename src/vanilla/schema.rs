@@ -205,8 +205,7 @@ pub fn matches_arg_rule(features: &HashMap<String, bool>, rule: &VanillaRule) ->
 		return true;
 	};
 
-	let matches_rule: bool =
-		hashmap_contains::<String, bool>(features, &rule_features.0);
+	let matches_rule: bool = hashmap_contains::<String, bool>(features, &rule_features.0);
 
 	matches_rule && rule.action == "allow"
 }
@@ -291,7 +290,8 @@ pub fn get_arch() -> &'static str {
 }
 
 pub fn get_ver_json_url<'a>(manifest: &'a VanillaManifest, version: &'a str) -> &'a str {
-	manifest.versions
+	manifest
+		.versions
 		.iter()
 		.find(|&ver| ver.id == version)
 		.unwrap_or_else(|| {

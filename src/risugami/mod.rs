@@ -87,11 +87,16 @@ impl<'a> McLoader<'a> for Risugami {
 		};
 
 		let files = &version.files;
-		let modloader_archive_url = files[0].archive_url.as_deref().map_or_else(|| format!(
-			"http://b2.mcarchive.net/file/mcarchive/{}/{}",
-			files[0].sha256,
-			urlencoding::encode(&files[0].name)
-		), |url| url.to_owned());
+		let modloader_archive_url = files[0].archive_url.as_deref().map_or_else(
+			|| {
+				format!(
+					"http://b2.mcarchive.net/file/mcarchive/{}/{}",
+					files[0].sha256,
+					urlencoding::encode(&files[0].name)
+				)
+			},
+			|url| url.to_owned(),
+		);
 
 		let modloader_archive = util::download_no_save_async(
 			ctx.mp,
@@ -136,7 +141,7 @@ impl<'a> McLoader<'a> for Risugami {
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
 			opt_loader_version: None,
-			install_only: ctx.install_only
+			install_only: ctx.install_only,
 		};
 
 		vanilla.install(&ctx).await;

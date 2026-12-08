@@ -3,9 +3,7 @@ use color_print::ceprintln;
 use crate::app::{McCtx, McLaunchCtx, McLoader};
 use crate::fabric_like;
 
-use crate::fabric::schema::{
-	Fabric, FabricLoaderVersion, FabricVersion,
-};
+use crate::fabric::schema::{Fabric, FabricLoaderVersion, FabricVersion};
 use crate::vanilla::schema::Vanilla;
 use crate::{mem, util};
 
@@ -93,17 +91,12 @@ impl<'a> McLoader<'a> for schema::Fabric {
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
 			opt_loader_version: ctx.opt_loader_version,
-			install_only: ctx.install_only
+			install_only: ctx.install_only,
 		};
 
 		vanilla.install(&ctx).await;
 
-		let parsed_json = fabric_like::down::<Fabric>(
-			ctx.mp,
-			loader,
-			&ver,
-			&ver_path
-		).await;
+		let parsed_json = fabric_like::down::<Fabric>(ctx.mp, loader, &ver, &ver_path).await;
 
 		fabric_like::after_down(&ver_path).await;
 

@@ -9,10 +9,10 @@ mod modrinth;
 mod util;
 mod version;
 
+mod babric;
+mod fabric;
 /// fabric-like
 mod fabric_like;
-mod fabric;
-mod babric;
 mod labric;
 mod ornithe;
 mod quilt;
@@ -102,9 +102,11 @@ async fn main() {
 			let _ = std::fs::write(dirs.launcher_config(), txt);
 
 			conf
-		}));
+		},
+	));
 
-	let dirs: &'static util::LauncherDirs = Box::leak(Box::new(dirs.with_game_dir_mode(conf.game.game_dir_mode)));
+	let dirs: &'static util::LauncherDirs =
+		Box::leak(Box::new(dirs.with_game_dir_mode(conf.game.game_dir_mode)));
 
 	let app = app::App::parse();
 

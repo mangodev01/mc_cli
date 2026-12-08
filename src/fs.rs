@@ -1,6 +1,6 @@
-use std::path::{Component, PathBuf};
 #[cfg(unix)]
 use std::path::Path;
+use std::path::{Component, PathBuf};
 
 use sha1::Digest as _;
 use tokio::io::AsyncReadExt as _;
@@ -70,23 +70,23 @@ pub fn verify_sha1_txt(text: &str, expected: &str) -> bool {
 }
 
 pub fn safe_join(base: &Path, untrusted: &str) -> Option<PathBuf> {
-    let mut out = base.to_path_buf();
+	let mut out = base.to_path_buf();
 
-    for component in Path::new(untrusted).components() {
-        match component {
-            Component::Normal(part) => out.push(part),
-            Component::CurDir => {}
-            _ => return None, // RootDir, Prefix, ParentDir
-        }
-    }
+	for component in Path::new(untrusted).components() {
+		match component {
+			Component::Normal(part) => out.push(part),
+			Component::CurDir => {}
+			_ => return None, // RootDir, Prefix, ParentDir
+		}
+	}
 
-    (out != base).then_some(out)
+	(out != base).then_some(out)
 }
 
 pub fn safe_file_name(name: &str) -> Option<&std::ffi::OsStr> {
-    let mut components = Path::new(name).components();
-    match (components.next(), components.next()) {
-        (Some(Component::Normal(part)), None) => Some(part),
-        _ => None,
-    }
+	let mut components = Path::new(name).components();
+	match (components.next(), components.next()) {
+		(Some(Component::Normal(part)), None) => Some(part),
+		_ => None,
+	}
 }

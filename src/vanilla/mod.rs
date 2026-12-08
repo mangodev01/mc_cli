@@ -89,13 +89,12 @@ impl<'a> Vanilla {
 						&mp,
 						&url,
 						&download_path,
-						format!("downloaded {}", name)
+						format!("downloaded {}", name),
 					)
 					.await
 					.expect("failed to download library");
 
-					if verify_hashes
-						&& !fs::verify_sha1(&download_path, &sha1).await {
+					if verify_hashes && !fs::verify_sha1(&download_path, &sha1).await {
 						ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
 						std::process::exit(-1);
 					}
@@ -133,8 +132,7 @@ impl<'a> Vanilla {
 						.await
 						.expect("failed to download classifier lib");
 
-						if verify_hashes
-							&& !fs::verify_sha1(&download_path, &sha1).await {
+						if verify_hashes && !fs::verify_sha1(&download_path, &sha1).await {
 							ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
 							std::process::exit(-1);
 						}
@@ -288,13 +286,13 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		let manifest: schema::VanillaManifest = serde_json::from_str(&manifest_txt).unwrap();
 
-		let version =
-			ctx.opt_version
-				.unwrap_or_else(|| if ctx.conf.downloads.default_to_snapshot {
-					&manifest.latest.snapshot
-				} else {
-					&manifest.latest.release
-				});
+		let version = ctx.opt_version.unwrap_or_else(|| {
+			if ctx.conf.downloads.default_to_snapshot {
+				&manifest.latest.snapshot
+			} else {
+				&manifest.latest.release
+			}
+		});
 
 		let vers = ctx.dirs.vers_dir();
 
@@ -360,20 +358,13 @@ impl<'a> McLoader<'a> for Vanilla {
 		}
 
 		if !ctx.conf.java.use_system {
-			let java_home = java::fetch_java(
-				ctx.conf,
-				ctx.mp,
-				ctx.dirs,
-				&version_json.java_version,
-			)
-			.await;
+			let java_home =
+				java::fetch_java(ctx.conf, ctx.mp, ctx.dirs, &version_json.java_version).await;
 
 			if let Some(ref home) = java_home
 				&& !ctx.conf.java.use_system
 			{
-				self.java_exec = java::get_java_from_home(home)
-					.to_string_lossy()
-					.into();
+				self.java_exec = java::get_java_from_home(home).to_string_lossy().into();
 			}
 		}
 
@@ -401,7 +392,8 @@ impl<'a> McLoader<'a> for Vanilla {
 		let libs = ver_dir.join("libs");
 
 		if !self.retain_asm_all {
-			let _ = std::fs::remove_dir_all(libs.join("org").join("ow2").join("asm").join("asm-all"));
+			let _ =
+				std::fs::remove_dir_all(libs.join("org").join("ow2").join("asm").join("asm-all"));
 		}
 
 		let mut classpath_paths = util::list_files_recursively(&libs);

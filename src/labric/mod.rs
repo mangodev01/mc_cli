@@ -1,12 +1,14 @@
 use crate::fabric_like;
 
-
 use crate::{
-	app::{McCtx, McLoader}, fabric::{
-		get_ver, schema::{
-			Fabric, FabricLoaderVersion, FabricVersion,
-		},
-	}, labric::schema::Labric, mem, util, vanilla::schema::Vanilla,
+	app::{McCtx, McLoader},
+	fabric::{
+		get_ver,
+		schema::{Fabric, FabricLoaderVersion, FabricVersion},
+	},
+	labric::schema::Labric,
+	mem, util,
+	vanilla::schema::Vanilla,
 };
 
 pub mod schema;
@@ -20,8 +22,8 @@ impl<'a> McLoader<'a> for Labric {
 			&Labric::game_versions(),
 			"downloaded fabric game versions json".to_string(),
 		)
-			.await
-			.expect("failed to download fabric game versions json");
+		.await
+		.expect("failed to download fabric game versions json");
 
 		let versions: Vec<FabricVersion> = serde_json::from_str(game_versions.as_str())
 			.expect("failed to parse fabric game versions JSON");
@@ -33,8 +35,8 @@ impl<'a> McLoader<'a> for Labric {
 
 		let loader_versions_json =
 			util::download_text_no_save_async(ctx.mp, &Self::loader_versions(), "".to_string())
-			.await
-			.expect("failed to download loader versions JSON");
+				.await
+				.expect("failed to download loader versions JSON");
 
 		let loader_versions: Vec<FabricLoaderVersion> = serde_json::from_str(&loader_versions_json)
 			.expect("failed to parse fabric loader versions JSON");
@@ -71,17 +73,12 @@ impl<'a> McLoader<'a> for Labric {
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
 			opt_loader_version: None,
-			install_only: ctx.install_only
+			install_only: ctx.install_only,
 		};
 
 		vanilla.install(&ctx).await;
 
-		let parsed_json = fabric_like::down::<Labric>(
-			ctx.mp,
-			loader,
-			&ver,
-			&ver_path
-		).await;
+		let parsed_json = fabric_like::down::<Labric>(ctx.mp, loader, &ver, &ver_path).await;
 
 		fabric_like::after_down(&ver_path).await;
 

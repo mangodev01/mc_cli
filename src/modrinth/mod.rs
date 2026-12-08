@@ -2,7 +2,9 @@ pub mod cli;
 pub mod schema;
 
 use std::{
-	collections::HashSet, path::{Path, PathBuf}, sync::{Arc, Mutex},
+	collections::HashSet,
+	path::{Path, PathBuf},
+	sync::{Arc, Mutex},
 };
 
 use clap::ValueEnum;
@@ -89,7 +91,9 @@ fn version_dir(
 	loader: Option<&cli::Loader>,
 ) -> PathBuf {
 	match loader {
-		Some(cli::Loader::Vanilla | cli::Loader::Iris | cli::Loader::Optifine | cli::Loader::Canvas)
+		Some(
+			cli::Loader::Vanilla | cli::Loader::Iris | cli::Loader::Optifine | cli::Loader::Canvas,
+		)
 		| None => dirs.vers_dir().join(game_version),
 
 		Some(loader) => dirs.vers_dir().join(format!(
@@ -107,7 +111,7 @@ pub async fn install(
 	slug: &String,
 	game_version: &String,
 	loader: Option<&cli::Loader>,
-	yes: bool
+	yes: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
 	let ver_dir = version_dir(&dirs, game_version, loader);
 	let dirs = dirs.with_version_dir(ver_dir);
@@ -121,7 +125,7 @@ pub async fn install(
 		loader,
 		"",
 		Arc::new(Mutex::new(HashSet::new())),
-		yes
+		yes,
 	)
 	.await
 }
@@ -136,7 +140,7 @@ async fn install_inner(
 	loader: Option<&cli::Loader>,
 	dep_type: &str,
 	visited: Arc<Mutex<HashSet<String>>>,
-	yes: bool
+	yes: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
 	if dep_type == "embedded" && matches!(kind, schema::ModrinthProjectType::Modpack) {
 		return Ok(());
@@ -164,7 +168,9 @@ async fn install_inner(
 			return Ok(());
 		}
 
-		if let Some(loader) = loader && !res.loaders.contains(&loader.to_modrinth()) {
+		if let Some(loader) = loader
+			&& !res.loaders.contains(&loader.to_modrinth())
+		{
 			return Ok(());
 		}
 	}
@@ -220,7 +226,8 @@ async fn install_inner(
 						"are you sure you wanna download file '{}' from '{}'?",
 						file.filename, file.url
 					)
-				}).is_ok_and(|x| x)
+				})
+				.is_ok_and(|x| x)
 			} else {
 				true
 			};
@@ -247,7 +254,6 @@ async fn install_inner(
 						continue;
 					};
 
-
 					Box::pin(install_inner(
 						kind,
 						client,
@@ -257,7 +263,7 @@ async fn install_inner(
 						loader,
 						&dep.dependency_type,
 						Arc::clone(&visited),
-						yes
+						yes,
 					))
 					.await?;
 				}

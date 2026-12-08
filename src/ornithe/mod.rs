@@ -1,12 +1,15 @@
 use crate::fabric_like;
 
-
 use crate::{
-	app::{McCtx, McLaunchCtx, McLoader}, fabric::{
-		get_ver, schema::{
-			Fabric, FabricLoaderVersion, FabricVersion,
-		},
-	}, mem, ornithe::schema::Ornithe, util, vanilla::schema::Vanilla,
+	app::{McCtx, McLaunchCtx, McLoader},
+	fabric::{
+		get_ver,
+		schema::{Fabric, FabricLoaderVersion, FabricVersion},
+	},
+	mem,
+	ornithe::schema::Ornithe,
+	util,
+	vanilla::schema::Vanilla,
 };
 
 pub mod schema;
@@ -70,17 +73,12 @@ impl<'a> McLoader<'a> for Ornithe {
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
 			opt_loader_version: None,
-			install_only: ctx.install_only
+			install_only: ctx.install_only,
 		};
 
 		vanilla.install(&ctx).await;
 
-		let parsed_json = fabric_like::down::<Ornithe>(
-			ctx.mp,
-			loader,
-			&ver,
-			&ver_path
-		).await;
+		let parsed_json = fabric_like::down::<Ornithe>(ctx.mp, loader, &ver, &ver_path).await;
 
 		fabric_like::after_down(&ver_path).await;
 

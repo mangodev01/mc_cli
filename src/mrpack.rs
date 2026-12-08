@@ -7,7 +7,10 @@ use std::{
 use color_print::ceprintln;
 use indicatif::MultiProgress;
 
-use crate::{fs, util::{self, LauncherDirs}};
+use crate::{
+	fs,
+	util::{self, LauncherDirs},
+};
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -153,9 +156,7 @@ pub async fn install(dirs: &LauncherDirs, mrpack: PathBuf) {
 			};
 
 			if let Some(p) = dest.parent() {
-				tokio::fs::create_dir_all(p)
-					.await
-					.unwrap_or_default();
+				tokio::fs::create_dir_all(p).await.unwrap_or_default();
 			}
 
 			let mut file_downloaded = false;

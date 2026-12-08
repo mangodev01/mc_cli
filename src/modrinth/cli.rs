@@ -40,7 +40,7 @@ pub enum ModrinthAction {
 		loader: Option<Loader>,
 
 		#[arg(short, long)]
-		yes: bool
+		yes: bool,
 	},
 }
 
@@ -189,7 +189,10 @@ impl VersionSpec {
 }
 
 impl ModrinthCmd {
-	pub async fn handle(&self, dirs: &'static LauncherDirs) -> Result<(), Box<dyn std::error::Error>> {
+	pub async fn handle(
+		&self,
+		dirs: &'static LauncherDirs,
+	) -> Result<(), Box<dyn std::error::Error>> {
 		let client = util::client();
 
 		match &self.action {
@@ -202,12 +205,7 @@ impl ModrinthCmd {
 			} => {
 				let req = schema::ModrinthSearchRequest {
 					query,
-					facets: &super::parse_facets(
-						&self.kind,
-						version,
-						loader,
-						category,
-					),
+					facets: &super::parse_facets(&self.kind, version, loader, category),
 					index,
 					offset: 0,
 					limit: 100,
@@ -256,7 +254,7 @@ impl ModrinthCmd {
 				slug,
 				version: game_version,
 				loader,
-				yes
+				yes,
 			} => {
 				super::install(
 					&self.kind,
@@ -265,7 +263,7 @@ impl ModrinthCmd {
 					slug,
 					game_version,
 					loader.as_ref(),
-					*yes
+					*yes,
 				)
 				.await?;
 			}

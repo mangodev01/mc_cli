@@ -4,7 +4,15 @@ use color_print::ceprintln;
 use indicatif::MultiProgress;
 
 use crate::{
-	app::{McCtx, McLaunchCtx, McLoader}, maven::{MavenMetadataRoot, MavenPomDependency, MavenPomProject}, rift::schema::Rift, util, vanilla::{MOJANG_LIBS, schema::{Vanilla, VanillaVersionJson}}, version,
+	app::{McCtx, McLaunchCtx, McLoader},
+	maven::{MavenMetadataRoot, MavenPomDependency, MavenPomProject},
+	rift::schema::Rift,
+	util,
+	vanilla::{
+		MOJANG_LIBS,
+		schema::{Vanilla, VanillaVersionJson},
+	},
+	version,
 };
 
 pub mod schema;
@@ -147,7 +155,7 @@ impl<'a> McLoader<'a> for Rift {
 			version_dir: Some(&ver_path),
 			username: ctx.username,
 			javaagent: false,
-			install_only: ctx.install_only
+			install_only: ctx.install_only,
 		};
 
 		vanilla.install(&ctx).await;

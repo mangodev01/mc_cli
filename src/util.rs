@@ -1,5 +1,9 @@
 use std::{
-	error::Error, fs::File, io::Write as _, path::{Path, PathBuf}, sync::OnceLock,
+	error::Error,
+	fs::File,
+	io::Write as _,
+	path::{Path, PathBuf},
+	sync::OnceLock,
 };
 
 use crate::fs;
@@ -372,7 +376,6 @@ const MCPHACKERS_LAUNCHWRAPPER: &[(&str, &str)] = &[
 		"https://mcphackers.org/libraries/org/json/json/20230311/json-20230311.jar",
 	),
 ];
-
 
 pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Path) {
 	for (path, url) in MCPHACKERS_LAUNCHWRAPPER {

@@ -1,13 +1,10 @@
 use crate::fabric_like;
 
-
 use crate::{
 	app::{McCtx, McLaunchCtx, McLoader},
 	fabric::{
 		self,
-		schema::{
-			Fabric, FabricLoaderVersion, FabricVersion,
-		},
+		schema::{Fabric, FabricLoaderVersion, FabricVersion},
 	},
 	mem,
 	quilt::schema::Quilt,
@@ -76,18 +73,13 @@ impl<'a> McLoader<'a> for schema::Quilt {
 			username: ctx.username,
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
-			install_only: ctx.install_only
+			install_only: ctx.install_only,
 		};
 
 		vanilla.install(&ctx).await;
 
 		// TODO: make it an option
-		let parsed_json = fabric_like::down::<Quilt>(
-			ctx.mp,
-			loader,
-			&ver,
-			&ver_path
-		).await;
+		let parsed_json = fabric_like::down::<Quilt>(ctx.mp, loader, &ver, &ver_path).await;
 
 		fabric_like::after_down(&ver_path).await;
 

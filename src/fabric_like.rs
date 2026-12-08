@@ -2,7 +2,16 @@ use std::path::Path;
 
 use indicatif::MultiProgress;
 
-use crate::{app::{McLaunchCtx, McLoader}, dbg_dev, fabric::schema::{FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion}, util, vanilla::schema::{Vanilla, VanillaVersionJson}, version};
+use crate::{
+	app::{McLaunchCtx, McLoader},
+	dbg_dev,
+	fabric::schema::{
+		FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion,
+	},
+	util,
+	vanilla::schema::{Vanilla, VanillaVersionJson},
+	version,
+};
 
 pub async fn after_down(ver_path: &Path) {
 	tokio::fs::remove_dir_all(ver_path.join("libs").join("META-INF"))
@@ -53,13 +62,16 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 	version: &FabricVersion,
 	ver: &Path,
 ) -> FabricLoaderJSON {
-	intermediary(mp, version, ver, T::intermediary_versions(), T::intermediary_maven()).await;
+	intermediary(
+		mp,
+		version,
+		ver,
+		T::intermediary_versions(),
+		T::intermediary_maven(),
+	)
+	.await;
 
-	let loader_jar_url = format!(
-		"{}{}",
-        T::maven(),
-		loader.jar_path(T::id())
-	);
+	let loader_jar_url = format!("{}{}", T::maven(), loader.jar_path(T::id()));
 
 	let jar_path = ver.join("fabric.jar");
 
@@ -74,11 +86,7 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 		.expect("failed to download fabric jar");
 	}
 
-	let loader_json_url = format!(
-		"{}{}",
-        T::maven(),
-		loader.json_path(T::id())
-	);
+	let loader_json_url = format!("{}{}", T::maven(), loader.json_path(T::id()));
 	dbg_dev!(&loader_json_url);
 
 	let json_path = ver.join("fabric.json");
@@ -154,20 +162,14 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 			.await
 			.unwrap_or_default();
 
-		let _ = util::download_async(
-			mp,
-			&path,
-			&lib_path,
-			"downloaded client lib jar".to_owned(),
-		)
-		.await
-		.expect("failed to download client lib jar");
+		let _ = util::download_async(mp, &path, &lib_path, "downloaded client lib jar".to_owned())
+			.await
+			.expect("failed to download client lib jar");
 	}
 	println!("downloaded client libs...");
 
 	parsed_json
 }
-
 
 pub fn launch(ver_dir: &Path, main_class: &str, java_exec: &str, mut ctx: McLaunchCtx) {
 	let text =
@@ -189,7 +191,13 @@ pub fn launch(ver_dir: &Path, main_class: &str, java_exec: &str, mut ctx: McLaun
 	vanilla.launch(ctx);
 }
 
-pub async fn intermediary(mp: &MultiProgress, version: &FabricVersion, ver: &Path, intermediary_versions: String, maven: String) {
+pub async fn intermediary(
+	mp: &MultiProgress,
+	version: &FabricVersion,
+	ver: &Path,
+	intermediary_versions: String,
+	maven: String,
+) {
 	if ver.join("inter.jar").exists() {
 		return;
 	}
@@ -230,4 +238,3 @@ pub async fn intermediary(mp: &MultiProgress, version: &FabricVersion, ver: &Pat
 	.await
 	.expect("failed to download intermediary");
 }
-

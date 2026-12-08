@@ -23,7 +23,7 @@ pub struct LaunchArgs {
 	pub username: String,
 
 	#[arg(short, long, default_value_t = false)]
-	pub install_only: bool
+	pub install_only: bool,
 }
 
 #[derive(clap::Args, Debug, Clone)]
@@ -48,11 +48,21 @@ pub struct AgentLoaderLaunchArgs {
 }
 
 pub(crate) trait IntoMcCtx<'a> {
-	fn ctx(&'a self, conf: &'static conf::Conf, dirs: &'static LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a>;
+	fn ctx(
+		&'a self,
+		conf: &'static conf::Conf,
+		dirs: &'static LauncherDirs,
+		mp: &'a MultiProgress,
+	) -> McCtx<'a>;
 }
 
 impl<'a> IntoMcCtx<'a> for LaunchArgs {
-	fn ctx(&'a self, conf: &'static conf::Conf, dirs: &'static LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
+	fn ctx(
+		&'a self,
+		conf: &'static conf::Conf,
+		dirs: &'static LauncherDirs,
+		mp: &'a MultiProgress,
+	) -> McCtx<'a> {
 		McCtx {
 			conf,
 			dirs,
@@ -63,13 +73,18 @@ impl<'a> IntoMcCtx<'a> for LaunchArgs {
 			version_dir: None,
 			username: &self.username,
 			javaagent: false,
-			install_only: self.install_only
+			install_only: self.install_only,
 		}
 	}
 }
 
 impl<'a> IntoMcCtx<'a> for JavaagentLaunchArgs {
-	fn ctx(&'a self, conf: &'static conf::Conf, dirs: &'static LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
+	fn ctx(
+		&'a self,
+		conf: &'static conf::Conf,
+		dirs: &'static LauncherDirs,
+		mp: &'a MultiProgress,
+	) -> McCtx<'a> {
 		McCtx {
 			conf,
 			dirs,
@@ -80,13 +95,18 @@ impl<'a> IntoMcCtx<'a> for JavaagentLaunchArgs {
 			version_dir: None,
 			username: &self.launch.username,
 			javaagent: true,
-			install_only: self.launch.install_only
+			install_only: self.launch.install_only,
 		}
 	}
 }
 
 impl<'a> IntoMcCtx<'a> for LoaderLaunchArgs {
-	fn ctx(&'a self, conf: &'static conf::Conf, dirs: &'static LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
+	fn ctx(
+		&'a self,
+		conf: &'static conf::Conf,
+		dirs: &'static LauncherDirs,
+		mp: &'a MultiProgress,
+	) -> McCtx<'a> {
 		McCtx {
 			conf,
 			dirs,
@@ -97,13 +117,18 @@ impl<'a> IntoMcCtx<'a> for LoaderLaunchArgs {
 			version_dir: None,
 			username: &self.launch.username,
 			javaagent: false,
-			install_only: self.launch.install_only
+			install_only: self.launch.install_only,
 		}
 	}
 }
 
 impl<'a> IntoMcCtx<'a> for AgentLoaderLaunchArgs {
-	fn ctx(&'a self, conf: &'static conf::Conf, dirs: &'static LauncherDirs, mp: &'a MultiProgress) -> McCtx<'a> {
+	fn ctx(
+		&'a self,
+		conf: &'static conf::Conf,
+		dirs: &'static LauncherDirs,
+		mp: &'a MultiProgress,
+	) -> McCtx<'a> {
 		McCtx {
 			conf,
 			dirs,
@@ -114,14 +139,14 @@ impl<'a> IntoMcCtx<'a> for AgentLoaderLaunchArgs {
 			version_dir: None,
 			username: &self.launch.launch.username,
 			javaagent: true,
-			install_only: self.launch.launch.install_only
+			install_only: self.launch.launch.install_only,
 		}
 	}
 }
 
 #[derive(clap::Subcommand, Debug)]
 pub enum Subcommand {
-    #[command(next_help_heading = "launch minecraft")]
+	#[command(next_help_heading = "launch minecraft")]
 	Vanilla(LaunchArgs),
 	Javaagent(JavaagentLaunchArgs),
 	Fabric(AgentLoaderLaunchArgs),
@@ -133,7 +158,7 @@ pub enum Subcommand {
 	Rift(LoaderLaunchArgs),
 	Risugami(LoaderLaunchArgs),
 
-    #[command(next_help_heading = "installation management")]
+	#[command(next_help_heading = "installation management")]
 	#[command(about = "install a modpack from an .mrpack")]
 	Install {
 		mrpack: PathBuf,
@@ -148,7 +173,7 @@ pub enum Subcommand {
 	#[clap(aliases = &["v"])]
 	Versions,
 
-    #[command(next_help_heading = "util")]
+	#[command(next_help_heading = "util")]
 	#[command(about = "open directories or files with the preferred application")]
 	#[clap(aliases = &["o", "op"])]
 	Open {
@@ -358,7 +383,7 @@ pub struct McCtx<'a> {
 	pub version_dir: Option<&'a Path>,
 	pub username: &'a str,
 	pub javaagent: bool,
-	pub install_only: bool
+	pub install_only: bool,
 }
 
 #[derive(Debug, Clone)]

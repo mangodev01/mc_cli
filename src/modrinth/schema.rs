@@ -7,10 +7,7 @@ pub const SEARCH_ENDPOINT: &str = "https://api.modrinth.com/v2/search";
 pub const GET_ENDPOINT: &str = "https://api.modrinth.com/v2/project/";
 
 pub fn get_versions_url(slug: &String) -> String {
-	format!(
-		"https://api.modrinth.com/v2/project/{}/version",
-		slug
-	)
+	format!("https://api.modrinth.com/v2/project/{}/version", slug)
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]

@@ -168,7 +168,7 @@ impl<'a> McLoader<'a> for Liteloader {
 			javaagent: ctx.javaagent,
 			dirs: ctx.dirs,
 			opt_loader_version: None,
-			install_only: ctx.install_only
+			install_only: ctx.install_only,
 		};
 
 		vanilla.install(&ctx).await;
@@ -312,8 +312,8 @@ async fn download_library(
 		.join(format!("{}-{}.jar", artifact, version));
 
 	//if lib.name.starts_with("net.minecraft:launchwrapper:") {
-	//    util::download_mcphackers_launchwrapper(mp, libs_dir).await;
-	//    return;
+	//	util::download_mcphackers_launchwrapper(mp, libs_dir).await;
+	//	return;
 	//}
 
 	if dest.exists() {
