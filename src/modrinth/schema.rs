@@ -361,12 +361,7 @@ pub struct ModrinthSearchRequest<'a> {
 
 impl<'a> ModrinthSearchRequest<'a> {
 	pub fn queries(&self) -> Vec<(&str, Cow<'_, str>)> {
-		let index_json = self
-			.index
-			.to_possible_value()
-			.unwrap()
-			.get_name()
-			.to_string();
+		let index_json = self.index.to_possible_value().unwrap().get_name().to_string();
 		let facets_json = serde_json::to_string(self.facets).unwrap();
 		let offset = self.offset.to_string();
 		let limit = self.limit.to_string();
