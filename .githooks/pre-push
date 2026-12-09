@@ -7,13 +7,27 @@ fi
 
 if ! git diff --quiet || ! git diff --cached --quiet; then
 	echo "pre-push: needs formatting, but you have uncommitted changes. commit or stash first." >&2
-	exit 1
+	exit -1
 fi
+
+# unpushed commits only: base is where we diverge from upstream
+base=$(git merge-base HEAD '@{u}' 2>/dev/null || git merge-base HEAD origin/main)
 
 echo "formatting" >&2
 cargo fmt --all
-echo "formatted" >&2
-git add -u
-git commit --no-verify -m "chore: cargo fmt"
-echo "committed formatting, push again" >&2
-exit 1
+
+git diff --name-only | while IFS= read -r file; do
+	target=$(git log -1 --format=%H "$base"..HEAD -- "$file")
+	git add -- "$file"
+	if [ -n "$target" ]; then
+		git commit --no-verify --fixup="$target" -- "$file"
+	else
+		# file wasn't touched by any unpushed commit
+		git commit --no-verify -m "chore: cargo fmt" -- "$file"
+	fi
+done
+
+GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash "$base"
+
+echo "formatting squashed into your commits, push again" >&2
+exit -1
