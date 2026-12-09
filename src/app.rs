@@ -201,9 +201,7 @@ pub enum Subcommand {
 
 	#[command(about = "generate a completion script")]
 	#[clap(aliases = &["completions", "completion"])]
-	Complete {
-		shell: clap_complete::Shell
-	},
+	Complete { shell: clap_complete::Shell },
 
 	#[command(about = "generate a conf schema json")]
 	Schema,
