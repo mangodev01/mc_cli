@@ -69,7 +69,7 @@ pub struct FabricLib {
 
 #[derive(Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
-pub struct FabricLoaderJSON {
+pub struct FabricLoaderJson {
 	pub libraries: FabricLibraries,
 	pub main_class: FabricMainClass,
 }

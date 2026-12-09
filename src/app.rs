@@ -1,9 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use clap::{Parser, ValueHint};
-use indicatif::MultiProgress;
 
-use crate::{conf, java, modrinth, util::LauncherDirs};
+use crate::{java, modrinth};
 
 #[derive(Parser, Debug)]
 #[clap(name = "mc_cli", version = env!("CARGO_PKG_VERSION"))]
@@ -48,25 +47,12 @@ pub struct AgentLoaderLaunchArgs {
 }
 
 pub(crate) trait IntoMcCtx<'a> {
-	fn ctx(
-		&'a self,
-		conf: &'static conf::Conf,
-		dirs: &'static LauncherDirs,
-		mp: &'a MultiProgress,
-	) -> McCtx<'a>;
+	fn ctx(&'a self) -> McCtx<'a>;
 }
 
 impl<'a> IntoMcCtx<'a> for LaunchArgs {
-	fn ctx(
-		&'a self,
-		conf: &'static conf::Conf,
-		dirs: &'static LauncherDirs,
-		mp: &'a MultiProgress,
-	) -> McCtx<'a> {
+	fn ctx(&'a self) -> McCtx<'a> {
 		McCtx {
-			conf,
-			dirs,
-			mp,
 			opt_version: self.version.as_deref(),
 			opt_loader_version: None,
 			limit: &self.mem,
@@ -79,16 +65,8 @@ impl<'a> IntoMcCtx<'a> for LaunchArgs {
 }
 
 impl<'a> IntoMcCtx<'a> for JavaagentLaunchArgs {
-	fn ctx(
-		&'a self,
-		conf: &'static conf::Conf,
-		dirs: &'static LauncherDirs,
-		mp: &'a MultiProgress,
-	) -> McCtx<'a> {
+	fn ctx(&'a self) -> McCtx<'a> {
 		McCtx {
-			conf,
-			dirs,
-			mp,
 			opt_version: self.launch.version.as_deref(),
 			opt_loader_version: None,
 			limit: &self.launch.mem,
@@ -101,16 +79,8 @@ impl<'a> IntoMcCtx<'a> for JavaagentLaunchArgs {
 }
 
 impl<'a> IntoMcCtx<'a> for LoaderLaunchArgs {
-	fn ctx(
-		&'a self,
-		conf: &'static conf::Conf,
-		dirs: &'static LauncherDirs,
-		mp: &'a MultiProgress,
-	) -> McCtx<'a> {
+	fn ctx(&'a self) -> McCtx<'a> {
 		McCtx {
-			conf,
-			dirs,
-			mp,
 			opt_version: self.launch.version.as_deref(),
 			opt_loader_version: self.loader_version.as_deref(),
 			limit: &self.launch.mem,
@@ -123,16 +93,8 @@ impl<'a> IntoMcCtx<'a> for LoaderLaunchArgs {
 }
 
 impl<'a> IntoMcCtx<'a> for AgentLoaderLaunchArgs {
-	fn ctx(
-		&'a self,
-		conf: &'static conf::Conf,
-		dirs: &'static LauncherDirs,
-		mp: &'a MultiProgress,
-	) -> McCtx<'a> {
+	fn ctx(&'a self) -> McCtx<'a> {
 		McCtx {
-			conf,
-			dirs,
-			mp,
 			opt_version: self.launch.launch.version.as_deref(),
 			opt_loader_version: self.launch.loader_version.as_deref(),
 			limit: &self.launch.launch.mem,
@@ -191,6 +153,10 @@ pub enum Subcommand {
 	Open {
 		#[command(subcommand)]
 		target: OpenTarget,
+
+		#[arg(short = 'p', long, global = true)]
+		#[clap(help = "print the target path rather than opening it", default_value_t = false)]
+		print_path: bool,
 	},
 
 	#[command(about = "manage java installations")]
@@ -393,9 +359,6 @@ impl OpenTarget {
 
 #[derive(Debug, Clone)]
 pub struct McCtx<'a> {
-	pub conf: &'static conf::Conf,
-	pub dirs: &'static LauncherDirs,
-	pub mp: &'a MultiProgress,
 	pub opt_version: Option<&'a str>,
 	pub opt_loader_version: Option<&'a str>,
 	pub limit: &'a str,
@@ -407,26 +370,24 @@ pub struct McCtx<'a> {
 
 #[derive(Debug, Clone)]
 pub struct McLaunchCtx {
-	pub conf: conf::Conf,
-	pub dirs: LauncherDirs,
 	pub limit: String,
 	pub username: String,
 	pub javaagent: bool,
 	pub extra_game_args: Vec<String>,
 	pub extra_classpath: Vec<PathBuf>,
+	pub extra_jvm_args: Vec<String>,
 	pub launchwrapper: bool,
 }
 
 impl<'a> McCtx<'a> {
 	pub fn into_launch(self, extra_game_args: Vec<String>, launchwrapper: bool) -> McLaunchCtx {
 		McLaunchCtx {
-			conf: self.conf.clone(),
-			dirs: self.dirs.clone(),
 			limit: self.limit.to_string(),
 			username: self.username.to_string(),
 			javaagent: self.javaagent,
 			extra_game_args,
 			extra_classpath: vec![],
+			extra_jvm_args: vec![],
 			launchwrapper,
 		}
 	}

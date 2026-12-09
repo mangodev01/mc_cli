@@ -1,11 +1,9 @@
 use color_print::cprintln;
 use std::{borrow::Cow, str::FromStr};
 
-use crate::util::LauncherDirs;
+use crate::state;
 
 use super::schema;
-
-use crate::util;
 
 #[derive(Debug, Clone)]
 pub struct ModrinthCmd {
@@ -124,7 +122,7 @@ impl Loader {
 			Loader::Ornithe => "ornithe".to_string(),
 			Loader::Quilt => "quilt".to_string(),
 			Loader::Rift => "rift".to_string(),
-			Loader::Risugami => "risugami".to_string(),
+			Loader::Risugami => "modloader".to_string(),
 			Loader::Iris => "iris".to_string(),
 			Loader::Optifine => "optifine".to_string(),
 			Loader::Vanilla => "vanilla".to_string(),
@@ -189,11 +187,8 @@ impl VersionSpec {
 }
 
 impl ModrinthCmd {
-	pub async fn handle(
-		&self,
-		dirs: &'static LauncherDirs,
-	) -> Result<(), Box<dyn std::error::Error>> {
-		let client = util::client();
+	pub async fn handle(&self) -> Result<(), Box<dyn std::error::Error>> {
+		let state = state::LauncherState::get();
 
 		match &self.action {
 			ModrinthAction::Search {
@@ -211,7 +206,9 @@ impl ModrinthCmd {
 					limit: 100,
 				};
 
-				let http_req = client
+				let http_req = state
+					.http
+					.cli
 					.get(schema::SEARCH_ENDPOINT)
 					.query(&req.queries())
 					.send()
@@ -256,16 +253,7 @@ impl ModrinthCmd {
 				loader,
 				yes,
 			} => {
-				super::install(
-					&self.kind,
-					client,
-					dirs.clone(),
-					slug,
-					game_version,
-					loader.as_ref(),
-					*yes,
-				)
-				.await?;
+				super::install(&self.kind, slug, game_version, loader.as_ref(), *yes).await?;
 			}
 		}
 

@@ -1,13 +1,12 @@
 use std::{fs, path::Path};
 
 use color_print::ceprintln;
-use indicatif::MultiProgress;
 
 use crate::{
 	app::{McCtx, McLaunchCtx, McLoader},
 	maven::{MavenMetadataRoot, MavenPomDependency, MavenPomProject},
 	rift::schema::Rift,
-	util,
+	state, util,
 	vanilla::{
 		MOJANG_LIBS,
 		schema::{Vanilla, VanillaVersionJson},
@@ -32,7 +31,8 @@ pub fn get_ver<'a>(versions: &'a [String], version: &'a str) -> &'a str {
 }
 
 impl Rift {
-	async fn download_dep(mp: &MultiProgress, dep: &MavenPomDependency, libs_dir: &Path) {
+	async fn download_dep(dep: &MavenPomDependency, libs_dir: &Path) {
+		let state = state::LauncherState::get();
 		let coord = dep.coord();
 		let path = version::maven_to_path(&coord);
 
@@ -46,14 +46,21 @@ impl Rift {
 
 		let out = &libs_dir.join(path.replace("/", std::path::MAIN_SEPARATOR_STR));
 
-		println!("{:?}", out);
+		if out.is_file() {
+			return;
+		}
 
-		let _ = std::fs::create_dir_all(out.parent().unwrap());
+		tokio::fs::create_dir_all(out.parent().unwrap())
+			.await
+			.unwrap_or_default();
 
-		let _ = util::download_async(mp, &url, out, format!("downloaded {}", coord))
+		state
+			.http
+			.to(out)
+			.get_bytes(&url, &format!("downloaded {}", coord))
 			.await
 			.unwrap_or_else(|e| {
-				eprintln!("error while downloading dependency {}: {}", coord, e);
+				eprintln!("failed to download dependency {}: {}", coord, e);
 				std::process::exit(-1);
 			});
 	}
@@ -61,13 +68,13 @@ impl Rift {
 
 impl<'a> McLoader<'a> for Rift {
 	async fn install(&mut self, ctx: &'a McCtx<'a>) {
-		let meta_txt = util::download_text_no_save_async(
-			ctx.mp,
-			&Self::loader_versions(),
-			"acquired maven-metadata.xml".to_string(),
-		)
-		.await
-		.expect("failed to download rift maven-metadata.xml");
+		let state = state::LauncherState::get();
+
+		let meta_txt = state
+			.http
+			.get(&Self::loader_versions(), "acquired maven-metadata.xml")
+			.await
+			.expect("failed to download rift maven-metadata.xml");
 
 		let meta: MavenMetadataRoot = match serde_xml_rs::from_str(&meta_txt) {
 			Ok(meta) => meta,
@@ -93,10 +100,11 @@ impl<'a> McLoader<'a> for Rift {
 		let pom_url = format!("{}/rift-{}.pom", base_url, ver);
 		let jar_url = format!("{}/rift-{}.jar", base_url, ver);
 
-		let pom_txt =
-			util::download_text_no_save_async(ctx.mp, &pom_url, "acquired pom".to_string())
-				.await
-				.expect("failed to download rift pom");
+		let pom_txt = state
+			.http
+			.get(&pom_url, "downloaded rift pom")
+			.await
+			.expect("failed to download rift pom");
 
 		println!("{:#?}", pom_txt);
 
@@ -108,7 +116,7 @@ impl<'a> McLoader<'a> for Rift {
 			}
 		};
 
-		let vers = ctx.dirs.vers_dir();
+		let vers = state.dirs.vers_dir();
 		let ver_path = vers.join(format!("rift-{}", ver));
 		let lib_path = ver_path.join("libs");
 		let jar_path = ver_path.join("rift.jar");
@@ -122,22 +130,17 @@ impl<'a> McLoader<'a> for Rift {
 		});
 
 		for dep in pom.dependencies.dependency {
-			Self::download_dep(ctx.mp, &dep, &lib_path).await;
+			Self::download_dep(&dep, &lib_path).await;
 		}
 
-		match util::download_async(
-			ctx.mp,
-			&jar_url,
-			&jar_path,
-			"downloaded rift.jar".to_string(),
-		)
-		.await
+		if let Err(e) = state
+			.http
+			.to(&jar_path)
+			.get_bytes(&jar_url, "downloaded rift.jar")
+			.await
 		{
-			Ok(_) => {}
-			Err(e) => {
-				eprintln!("failed to download rift.jar: {}", e);
-				std::process::exit(-1);
-			}
+			eprintln!("failed to download rift.jar: {}", e);
+			std::process::exit(-1);
 		};
 
 		self.main_class = "net.minecraft.launchwrapper.Launch".to_string();
@@ -146,9 +149,6 @@ impl<'a> McLoader<'a> for Rift {
 
 		// TODO: 1.13.1 and 1.13.2
 		let ctx = McCtx {
-			conf: ctx.conf,
-			dirs: ctx.dirs,
-			mp: ctx.mp,
 			opt_version: Some("1.13"),
 			opt_loader_version: None,
 			limit: ctx.limit,
@@ -166,9 +166,7 @@ impl<'a> McLoader<'a> for Rift {
 
 	fn launch(&self, ctx: McLaunchCtx) {
 		let Some(ver_dir) = &self.ver_dir else {
-			eprintln!(
-				"launch called before install, version directory is not present; terminating.."
-			);
+			eprintln!("launch called before install, version directory is not present; terminating..");
 			std::process::exit(-1);
 		};
 
@@ -176,17 +174,10 @@ impl<'a> McLoader<'a> for Rift {
 
 		ctx.extra_classpath.push(ver_dir.join("rift.jar"));
 
-		let text =
-			fs::read_to_string(ver_dir.join("version.json")).expect("failed to read version.json");
-		let json: VanillaVersionJson =
-			serde_json::from_str(&text).expect("failed to parse version json");
+		let text = fs::read_to_string(ver_dir.join("version.json")).expect("failed to read version.json");
+		let json: VanillaVersionJson = serde_json::from_str(&text).expect("failed to parse version json");
 
-		let mut vanilla = Vanilla::new(
-			Some(json),
-			Some(ver_dir.clone()),
-			self.main_class.clone(),
-			true,
-		);
+		let mut vanilla = Vanilla::new(Some(json), Some(ver_dir.clone()), self.main_class.clone(), true);
 
 		vanilla.java_exec = self.java_exec.clone();
 
@@ -202,10 +193,7 @@ impl<'a> McLoader<'a> for Rift {
 	}
 
 	fn loader_versions() -> String {
-		format!(
-			"{}/com/github/Chocohead/Rift/maven-metadata.xml",
-			Rift::maven()
-		)
+		format!("{}/com/github/Chocohead/Rift/maven-metadata.xml", Rift::maven())
 	}
 
 	fn id() -> String {

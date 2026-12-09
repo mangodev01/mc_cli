@@ -1,4 +1,4 @@
-use crate::fabric_like;
+use crate::{fabric_like, state};
 
 use crate::{
 	app::{McCtx, McLoader},
@@ -15,31 +15,32 @@ pub mod schema;
 
 impl<'a> McLoader<'a> for Labric {
 	async fn install(&mut self, ctx: &'a crate::app::McCtx<'a>) {
+		let state = state::LauncherState::get();
+
 		mem::check_if_valid(ctx.limit);
 
-		let game_versions = util::download_text_no_save_async(
-			ctx.mp,
-			&Labric::game_versions(),
-			"downloaded fabric game versions json".to_string(),
-		)
-		.await
-		.expect("failed to download fabric game versions json");
+		let game_versions = state
+			.http
+			.get(&Labric::game_versions(), "downloaded fabric game versions json")
+			.await
+			.expect("failed to download fabric game versions json");
 
-		let versions: Vec<FabricVersion> = serde_json::from_str(game_versions.as_str())
-			.expect("failed to parse fabric game versions JSON");
+		let versions: Vec<FabricVersion> =
+			serde_json::from_str(game_versions.as_str()).expect("failed to parse fabric game versions Json");
 		let ver = if let Some(opt_version) = ctx.opt_version {
 			get_ver(versions, opt_version)
 		} else {
 			versions.into_iter().next().unwrap()
 		};
 
-		let loader_versions_json =
-			util::download_text_no_save_async(ctx.mp, &Self::loader_versions(), "".to_string())
-				.await
-				.expect("failed to download loader versions JSON");
+		let loader_versions_json = state
+			.http
+			.get(&Self::loader_versions(), "")
+			.await
+			.expect("failed to download loader versions Json");
 
-		let loader_versions: Vec<FabricLoaderVersion> = serde_json::from_str(&loader_versions_json)
-			.expect("failed to parse fabric loader versions JSON");
+		let loader_versions: Vec<FabricLoaderVersion> =
+			serde_json::from_str(&loader_versions_json).expect("failed to parse fabric loader versions Json");
 		let loader = if let Some(ver_str) = ctx.opt_loader_version {
 			&loader_versions
 				.into_iter()
@@ -52,11 +53,11 @@ impl<'a> McLoader<'a> for Labric {
 		let (loader_version, loader_build) = (loader.version.as_str(), loader.build);
 
 		println!(
-			"launching labric {}-{} build {} with memory limit {} and username {}",
+			"launching legacy-fabric {}-{} build {} with memory limit {} and username {}",
 			ver.version, loader_version, loader_build, ctx.limit, ctx.username
 		);
 
-		let vers = ctx.dirs.vers_dir();
+		let vers = state.dirs.vers_dir();
 		let ver_path = vers.join(format!("labric-{}", ver.version));
 
 		util::create_ver_dirs(&ver_path);
@@ -64,21 +65,18 @@ impl<'a> McLoader<'a> for Labric {
 		let mut vanilla = Vanilla::default();
 
 		let ctx = McCtx {
-			conf: ctx.conf,
-			mp: ctx.mp,
 			opt_version: Some(&ver.version),
 			limit: ctx.limit,
 			version_dir: Some(&ver_path),
 			username: ctx.username,
 			javaagent: ctx.javaagent,
-			dirs: ctx.dirs,
 			opt_loader_version: None,
 			install_only: ctx.install_only,
 		};
 
 		vanilla.install(&ctx).await;
 
-		let parsed_json = fabric_like::down::<Labric>(ctx.mp, loader, &ver, &ver_path).await;
+		let parsed_json = fabric_like::down::<Labric>(loader, &ver, &ver_path).await;
 
 		fabric_like::after_down(&ver_path).await;
 
@@ -89,9 +87,7 @@ impl<'a> McLoader<'a> for Labric {
 
 	fn launch(&self, ctx: crate::app::McLaunchCtx) {
 		let Some(ver_dir) = &self.ver_dir else {
-			eprintln!(
-				"launch called before install, version directory is not present; terminating.."
-			);
+			eprintln!("launch called before install, version directory is not present; terminating..");
 			std::process::exit(-1);
 		};
 

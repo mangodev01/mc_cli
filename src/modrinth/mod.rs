@@ -9,11 +9,10 @@ use std::{
 
 use clap::ValueEnum;
 
-use crate::{fs, mrpack, util::LauncherDirs};
+use crate::{fs, mrpack, state, util::LauncherDirs};
 
 use futures::StreamExt;
 use indicatif::{ProgressBar, ProgressStyle};
-use reqwest::Client;
 use tokio::io::AsyncWriteExt;
 
 fn parse_facets(
@@ -55,19 +54,20 @@ fn parse_facets(
 }
 
 impl schema::File {
-	pub async fn download(
-		&self,
-		cli: &Client,
-		path: &Path,
-	) -> Result<(), Box<dyn std::error::Error>> {
-		let res = cli.get(&self.url).send().await?;
+	pub async fn download(&self, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+		let state = state::LauncherState::get();
+		let res = state.http.cli.get(&self.url).send().await?;
 
 		let pb = ProgressBar::new(res.content_length().unwrap());
 
-		pb.set_style(ProgressStyle::default_bar()
-			.template("{spinner:.green} [{elapsed_precise}] [{percent_precise}] [{wide_bar:.cyan/blue}] {pos}/{human_len} ({eta}) {msg}")
-			.unwrap()
-			.progress_chars("#>-"));
+		pb.set_style(
+			ProgressStyle::default_bar()
+				.template(
+					"{spinner:.green} [{elapsed_precise}] [{percent_precise}] [{wide_bar:.cyan/blue}] {pos}/{human_len} ({eta}) {msg}",
+				)
+				.unwrap()
+				.progress_chars("#>-"),
+		);
 
 		let mut file = tokio::fs::File::create(&path).await?;
 		let mut stream = res.bytes_stream();
@@ -85,16 +85,11 @@ impl schema::File {
 	}
 }
 
-fn version_dir(
-	dirs: &LauncherDirs,
-	game_version: &String,
-	loader: Option<&cli::Loader>,
-) -> PathBuf {
+fn version_dir(dirs: &LauncherDirs, game_version: &String, loader: Option<&cli::Loader>) -> PathBuf {
 	match loader {
-		Some(
-			cli::Loader::Vanilla | cli::Loader::Iris | cli::Loader::Optifine | cli::Loader::Canvas,
-		)
-		| None => dirs.vers_dir().join(game_version),
+		Some(cli::Loader::Vanilla | cli::Loader::Iris | cli::Loader::Optifine | cli::Loader::Canvas) | None => {
+			dirs.vers_dir().join(game_version)
+		}
 
 		Some(loader) => dirs.vers_dir().join(format!(
 			"{}-{}",
@@ -106,19 +101,17 @@ fn version_dir(
 
 pub async fn install(
 	kind: &schema::ModrinthProjectType,
-	client: &Client,
-	dirs: LauncherDirs,
 	slug: &String,
 	game_version: &String,
 	loader: Option<&cli::Loader>,
 	yes: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-	let ver_dir = version_dir(&dirs, game_version, loader);
-	let dirs = dirs.with_version_dir(ver_dir);
+	let state = state::LauncherState::get();
+	let ver_dir = version_dir(&state.dirs, game_version, loader);
+	let dirs = state.dirs.clone().with_version_dir(ver_dir);
 
 	install_inner(
 		kind,
-		client,
 		&dirs,
 		slug,
 		game_version,
@@ -130,10 +123,8 @@ pub async fn install(
 	.await
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn install_inner(
 	kind: &schema::ModrinthProjectType,
-	client: &Client,
 	dirs: &LauncherDirs,
 	slug: &String,
 	game_version: &String,
@@ -142,11 +133,15 @@ async fn install_inner(
 	visited: Arc<Mutex<HashSet<String>>>,
 	yes: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
+	let state = state::LauncherState::get();
+
 	if dep_type == "embedded" && matches!(kind, schema::ModrinthProjectType::Modpack) {
 		return Ok(());
 	}
 
-	let http_req = client
+	let http_req = state
+		.http
+		.cli
 		.get(format!("{}{}", schema::GET_ENDPOINT, slug))
 		.send()
 		.await
@@ -190,19 +185,15 @@ async fn install_inner(
 		})?;
 	}
 
-	let mut query: Vec<(&str, String)> = vec![(
-		"game_versions",
-		serde_json::json!([game_version]).to_string(),
-	)];
+	let mut query: Vec<(&str, String)> = vec![("game_versions", serde_json::json!([game_version]).to_string())];
 
 	if let Some(loader) = loader {
-		query.push((
-			"loaders",
-			serde_json::json!([loader.to_modrinth()]).to_string(),
-		));
+		query.push(("loaders", serde_json::json!([loader.to_modrinth()]).to_string()));
 	}
 
-	let versions = client
+	let versions = state
+		.http
+		.cli
 		.get(schema::get_versions_url(slug))
 		.query(&query)
 		.send()
@@ -239,10 +230,10 @@ async fn install_inner(
 					.ok_or_else(|| format!("unsafe filename from modrinth: {}", file.filename))?;
 				let download_path = dir.join(file_name);
 
-				file.download(client, &download_path).await.unwrap();
+				file.download(&download_path).await.unwrap();
 
 				if matches!(kind, schema::ModrinthProjectType::Modpack) {
-					mrpack::install(dirs, download_path).await;
+					mrpack::install(download_path).await;
 				}
 
 				for dep in &version.dependencies {
@@ -256,7 +247,6 @@ async fn install_inner(
 
 					Box::pin(install_inner(
 						kind,
-						client,
 						dirs,
 						dep_id,
 						game_version,

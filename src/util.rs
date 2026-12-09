@@ -1,36 +1,19 @@
-use std::{
-	error::Error,
-	fs::File,
-	io::Write as _,
-	path::{Path, PathBuf},
-	sync::OnceLock,
-};
+use std::path::{Path, PathBuf};
 
-use crate::fs;
+use crate::{fs, state};
 
-use futures::StreamExt as _;
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 
 use crate::{app::OpenTargetKind, conf, modrinth::schema::ModrinthProjectType};
 
-static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-
-pub fn client() -> &'static reqwest::Client {
-	CLIENT.get_or_init(reqwest::Client::new)
-}
+const VANILLA_LW_URL: &str = "https://libraries.minecraft.net/net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar";
 
 #[macro_export]
 macro_rules! dbg_dev {
 	($val:expr $(,)?) => {{
 		let val = $val;
 		#[cfg(debug_assertions)]
-		eprintln!(
-			"[{}:{}] {} = {:#?}",
-			file!(),
-			line!(),
-			stringify!($val),
-			&val
-		);
+		eprintln!("[{}:{}] {} = {:#?}", file!(), line!(), stringify!($val), &val);
 		val
 	}};
 }
@@ -169,8 +152,7 @@ impl LauncherDirs {
 	}
 
 	pub fn launcher_config(&self) -> PathBuf {
-		self.get_or_create(self.config_dir.clone())
-			.join("conf.toml")
+		self.get_or_create(self.config_dir.clone()).join("conf.toml")
 	}
 
 	pub fn dir_for_modrinth(&self, kind: &ModrinthProjectType) -> Option<PathBuf> {
@@ -202,140 +184,6 @@ impl LauncherDirs {
 			OpenTargetKind::Versions => self.vers_dir(),
 		}
 	}
-}
-
-pub async fn download_text_async(
-	mp: &MultiProgress,
-	url: &str,
-	out: &Path,
-	msg: String,
-) -> Result<String, Box<dyn Error>> {
-	let client = client();
-	let resp = client.get(url).send().await?;
-
-	let total = resp.content_length().unwrap_or(0);
-	let pb = mp.add(ProgressBar::new(total));
-	pb.set_style(
-		ProgressStyle::default_bar()
-			.template(
-				"{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {bytes}/{total_bytes} ({eta}) {msg}",
-			)
-			.unwrap()
-			.progress_chars("#>-"),
-	);
-
-	let mut f = File::create(out)?;
-	let mut stream = resp.bytes_stream();
-	let mut data: Vec<u8> = vec![];
-
-	while let Some(Ok(item)) = stream.next().await {
-		f.write_all(&item)?;
-		data.extend(&item);
-
-		pb.inc(item.len() as u64);
-	}
-	pb.finish_with_message(msg);
-
-	Ok(String::from_utf8(data)?) // now return the full text
-}
-
-pub async fn download_text_no_save_async(
-	mp: &MultiProgress,
-	url: &str,
-	msg: String,
-) -> Result<String, Box<dyn Error>> {
-	let client = client();
-	let resp = client.get(url).send().await?;
-
-	let total = resp.content_length().unwrap_or(0);
-	let pb = mp.add(ProgressBar::new(total));
-	pb.set_style(
-		ProgressStyle::default_bar()
-			.template(
-				"{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {bytes}/{total_bytes} ({eta}) {msg}",
-			)
-			.unwrap()
-			.progress_chars("#>-"),
-	);
-
-	let mut stream = resp.bytes_stream();
-	let mut data: Vec<u8> = vec![];
-
-	while let Some(Ok(item)) = stream.next().await {
-		data.extend(&item);
-
-		pb.inc(item.len() as u64);
-	}
-	pb.finish_with_message(msg);
-
-	Ok(String::from_utf8(data)?) // now return the full text
-}
-
-pub async fn download_async(
-	mp: &MultiProgress,
-	url: &str,
-	out: &Path,
-	msg: String,
-) -> Result<Vec<u8>, Box<dyn Error>> {
-	let client = client();
-	let resp = client.get(url).send().await?;
-
-	let total = resp.content_length().unwrap_or(0);
-	let pb = mp.add(ProgressBar::new(total));
-	pb.set_style(
-		ProgressStyle::default_bar()
-			.template(
-				"{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {bytes}/{total_bytes} ({eta}) {msg}",
-			)
-			.unwrap()
-			.progress_chars("#>-"),
-	);
-
-	let mut f = File::create(out)?;
-	let mut data: Vec<u8> = vec![];
-	let mut stream = resp.bytes_stream();
-
-	while let Some(Ok(item)) = stream.next().await {
-		data.extend(&item);
-		f.write_all(&item)?;
-
-		pb.inc(item.len() as u64);
-	}
-	pb.finish_with_message(msg);
-
-	Ok(data)
-}
-
-pub async fn download_no_save_async(
-	mp: &MultiProgress,
-	url: &str,
-	msg: String,
-) -> Result<Vec<u8>, Box<dyn Error>> {
-	let client = client();
-	let resp = client.get(url).send().await?;
-
-	let total = resp.content_length().unwrap_or(0);
-	let pb = mp.add(ProgressBar::new(total));
-	pb.set_style(
-		ProgressStyle::default_bar()
-			.template(
-				"{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {bytes}/{total_bytes} ({eta}) {msg}",
-			)
-			.unwrap()
-			.progress_chars("#>-"),
-	);
-
-	let mut stream = resp.bytes_stream();
-	let mut data: Vec<u8> = vec![];
-
-	while let Some(Ok(item)) = stream.next().await {
-		data.extend(&item);
-
-		pb.inc(item.len() as u64);
-	}
-	pb.finish_with_message(msg);
-
-	Ok(data)
 }
 
 pub fn list_files_recursively(dir: &Path) -> Vec<PathBuf> {
@@ -377,7 +225,9 @@ const MCPHACKERS_LAUNCHWRAPPER: &[(&str, &str)] = &[
 	),
 ];
 
-pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Path) {
+pub async fn download_mcphackers_launchwrapper(libs_dir: &Path) {
+	let state = state::LauncherState::get();
+
 	for (path, url) in MCPHACKERS_LAUNCHWRAPPER {
 		let dest = libs_dir.join(path);
 		if dest.exists() {
@@ -385,7 +235,12 @@ pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Pa
 		}
 
 		let _ = std::fs::create_dir_all(dest.parent().unwrap());
-		match download_async(mp, url, &dest, "downloaded launchwrapper jar".to_owned()).await {
+		match state
+			.http
+			.to(&dest)
+			.get_bytes(url, "downloaded launchwrapper jar")
+			.await
+		{
 			Ok(bytes) if !bytes.is_empty() => {
 				println!("downloaded {}", path);
 			}
@@ -401,13 +256,11 @@ pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Pa
 	let vanilla_lw = libs_dir.join("net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar");
 	let _ = std::fs::create_dir_all(vanilla_lw.parent().unwrap());
 	if !vanilla_lw.exists() {
-		match download_async(
-			mp,
-			"https://libraries.minecraft.net/net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar",
-			&vanilla_lw,
-			"downloaded vanilla launchwrapper 1.12".to_owned(),
-		)
-		.await
+		match state
+			.http
+			.to(&vanilla_lw)
+			.get_bytes(VANILLA_LW_URL, "downloaded vanilla launchwrapper 1.12")
+			.await
 		{
 			Ok(bytes) if !bytes.is_empty() => {
 				println!("downloaded net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar");
@@ -418,6 +271,18 @@ pub async fn download_mcphackers_launchwrapper(mp: &MultiProgress, libs_dir: &Pa
 			}
 		}
 	}
+}
+
+pub fn pb(mp: &MultiProgress, total: u64) -> ProgressBar {
+	let pb = mp.add(ProgressBar::new(total));
+	pb.set_style(
+		ProgressStyle::default_bar()
+			.template("{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {bytes}/{total_bytes} ({eta}) {msg}")
+			.unwrap()
+			.progress_chars("#>-"),
+	);
+
+	pb
 }
 
 pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {

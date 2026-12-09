@@ -7,13 +7,12 @@ use std::{
 use compress_tools::Ownership;
 use zip::write::SimpleFileOptions;
 
-use crate::risugami::schema::Risugami;
 use crate::version::McArchiveMod;
 use crate::{
 	app::{McCtx, McLaunchCtx, McLoader},
-	util,
 	vanilla::schema::{Vanilla, VanillaVersionJson},
 };
+use crate::{risugami::schema::Risugami, state};
 
 pub mod schema;
 
@@ -33,12 +32,12 @@ fn zip_dir(src_dir: &Path, dst_file: &Path) -> std::io::Result<()> {
 		for entry in std::fs::read_dir(&dir)? {
 			let entry = entry?;
 			let path = entry.path();
-			let name = path
-				.strip_prefix(src_dir)
-				.unwrap()
-				.to_str()
-				.unwrap()
-				.replace('\\', "/");
+			let name = path.strip_prefix(src_dir).unwrap().to_str().unwrap().replace('\\', "/");
+
+			let upper_name = name.to_ascii_uppercase();
+			if upper_name == "META-INF" || upper_name.starts_with("META-INF/") {
+				continue;
+			}
 
 			if path.is_file() {
 				zip.start_file(name, options)?;
@@ -59,13 +58,13 @@ fn zip_dir(src_dir: &Path, dst_file: &Path) -> std::io::Result<()> {
 
 impl<'a> McLoader<'a> for Risugami {
 	async fn install(&mut self, ctx: &'a McCtx<'a>) {
-		let versions_json_text = util::download_text_no_save_async(
-			ctx.mp,
-			RISUGAMI_VERSIONS,
-			"downloaded risugami versions json".to_owned(),
-		)
-		.await
-		.expect("failed to download risugami versions json");
+		let state = state::LauncherState::get();
+		let versions_json_text = state
+			.http
+			.get(RISUGAMI_VERSIONS, "downloaded risugami versions json")
+			.await
+			.expect("failed to download risugami versions json");
+
 		let versions_json: McArchiveMod =
 			serde_json::from_str(&versions_json_text).expect("failed to parse risugami versions");
 		let versions = versions_json.mod_versions;
@@ -78,10 +77,7 @@ impl<'a> McLoader<'a> for Risugami {
 		let version = match version {
 			Some(v) => v,
 			None => {
-				eprintln!(
-					"unable to find risugami version {}",
-					ctx.opt_version.unwrap()
-				);
+				eprintln!("unable to find risugami version {}", ctx.opt_version.unwrap());
 				std::process::exit(-1);
 			}
 		};
@@ -90,7 +86,7 @@ impl<'a> McLoader<'a> for Risugami {
 		let modloader_archive_url = files[0].archive_url.as_deref().map_or_else(
 			|| {
 				format!(
-					"http://b2.mcarchive.net/file/mcarchive/{}/{}",
+					"https://b2.mcarchive.net/file/mcarchive/{}/{}",
 					files[0].sha256,
 					urlencoding::encode(&files[0].name)
 				)
@@ -98,48 +94,35 @@ impl<'a> McLoader<'a> for Risugami {
 			|url| url.to_owned(),
 		);
 
-		let modloader_archive = util::download_no_save_async(
-			ctx.mp,
-			&modloader_archive_url,
-			"downloaded risugami.zip".to_owned(),
-		)
-		.await
-		.expect("failed to download risugami.zip");
-
 		let temp = std::env::temp_dir();
 		let modloader_archive_extract_path = temp.join("modloader");
+
+		let modloader_archive = state
+			.http
+			.get_bytes(&modloader_archive_url, "downloaded risugami.zip")
+			.await
+			.expect("failed to download risugami.zip");
 
 		let _ = std::fs::remove_dir_all(&modloader_archive_extract_path);
 		let _ = std::fs::create_dir_all(&modloader_archive_extract_path);
 
 		let mut cursor = Cursor::new(modloader_archive);
-		if let Err(e) = compress_tools::uncompress_archive(
-			&mut cursor,
-			&modloader_archive_extract_path,
-			Ownership::Ignore,
-		) {
-			eprintln!(
-				"error while uncompressing risugami's modloader archive: {}",
-				e
-			);
+		if let Err(e) =
+			compress_tools::uncompress_archive(&mut cursor, &modloader_archive_extract_path, Ownership::Ignore)
+		{
+			eprintln!("error while uncompressing risugami's modloader archive: {}", e);
 			return;
 		}
 
-		let risugami_dir = ctx
-			.dirs
-			.vers_dir()
-			.join(format!("risugami-{}", version.name));
+		let risugami_dir = state.dirs.vers_dir().join(format!("risugami-{}", version.name));
 
 		let mut vanilla = Vanilla::default();
 		let ctx = McCtx {
-			conf: ctx.conf,
-			mp: ctx.mp,
 			opt_version: Some(&version.name),
 			limit: ctx.limit,
 			version_dir: Some(&risugami_dir),
 			username: ctx.username,
 			javaagent: ctx.javaagent,
-			dirs: ctx.dirs,
 			opt_loader_version: None,
 			install_only: ctx.install_only,
 		};
@@ -164,11 +147,7 @@ impl<'a> McLoader<'a> for Risugami {
 			let _ = std::fs::remove_dir_all(&unjar_path);
 			let _ = std::fs::create_dir_all(&unjar_path);
 
-			match compress_tools::uncompress_archive(
-				Cursor::new(jar),
-				&unjar_path,
-				Ownership::Ignore,
-			) {
+			match compress_tools::uncompress_archive(Cursor::new(jar), &unjar_path, Ownership::Ignore) {
 				Ok(_) => {}
 				Err(e) => {
 					eprintln!("unable to uncompress vanilla client.jar: {e}");
@@ -205,16 +184,12 @@ impl<'a> McLoader<'a> for Risugami {
 
 	fn launch(&self, ctx: McLaunchCtx) {
 		let Some(ver_dir) = &self.ver_dir else {
-			eprintln!(
-				"launch called before install, version directory is not present; terminating.."
-			);
+			eprintln!("launch called before install, version directory is not present; terminating..");
 			std::process::exit(-1);
 		};
 
-		let text = std::fs::read_to_string(ver_dir.join("version.json"))
-			.expect("failed to read version.json");
-		let json: VanillaVersionJson =
-			serde_json::from_str(&text).expect("failed to parse version json");
+		let text = std::fs::read_to_string(ver_dir.join("version.json")).expect("failed to read version.json");
+		let json: VanillaVersionJson = serde_json::from_str(&text).expect("failed to parse version json");
 
 		let mut vanilla = Vanilla::new(Some(json), Some(ver_dir.to_owned()), String::new(), false);
 

@@ -4,12 +4,10 @@ use std::{
 };
 
 use color_print::{ceprintln, cprintln};
-use indicatif::MultiProgress;
 use serde::Deserialize;
 
-use crate::{conf, util::LauncherDirs};
-
-pub const JAVA_RUNTIME_INDEX_URL: &str = "https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
+pub const JAVA_RUNTIME_INDEX_URL: &str =
+	"https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
 
 #[derive(Deserialize, Debug, Clone)]
 #[serde(rename_all = "kebab-case")]
@@ -106,11 +104,9 @@ impl VanillaPlatformJavaVersions {
 			_ => return None,
 		};
 
-		versions.iter().find(|x| {
-			x.version
-				.name
-				.starts_with(&version.major_version.to_string())
-		})
+		versions
+			.iter()
+			.find(|x| x.version.name.starts_with(&version.major_version.to_string()))
 	}
 
 	pub fn all(self) -> BTreeMap<String, Vec<VanillaJavaVersion>> {
@@ -119,10 +115,7 @@ impl VanillaPlatformJavaVersions {
 		tree.insert("java-runtime-alpha".to_string(), self.java_runtime_alpha);
 		tree.insert("java-runtime-beta".to_string(), self.java_runtime_beta);
 		tree.insert("java-runtime-delta".to_string(), self.java_runtime_delta);
-		tree.insert(
-			"java-runtime-epsilon".to_string(),
-			self.java_runtime_epsilon,
-		);
+		tree.insert("java-runtime-epsilon".to_string(), self.java_runtime_epsilon);
 		tree.insert("java-runtime-gamma".to_string(), self.java_runtime_gamma);
 		tree.insert(
 			"java-runtime-gamma-snapshot".to_string(),
@@ -206,16 +199,12 @@ pub enum JavaCommand {
 }
 
 impl JavaCommand {
-	pub async fn run(&self, mp: MultiProgress, conf: &conf::Conf, dirs: &LauncherDirs) {
+	pub async fn run(&self) {
 		match self {
 			JavaCommand::Install(version) => {
-				match super::fetch_java(conf, &mp, dirs, version).await {
+				match super::fetch_java(version).await {
 					Some(path) => {
-						cprintln!(
-							"<g>installed {} at {}</>",
-							version.to_string(),
-							path.to_string_lossy()
-						);
+						cprintln!("<g>installed {} at {}</>", version.to_string(), path.to_string_lossy());
 					}
 					None => {
 						ceprintln!("<r>failed to install {}</>", version.to_string());
@@ -223,13 +212,13 @@ impl JavaCommand {
 				};
 			}
 			JavaCommand::Uninstall(version) => {
-				super::remove_java(dirs, version).await;
+				super::remove_java(version).await;
 			}
 			JavaCommand::List => {
-				super::list_java(dirs).await;
+				super::list_java().await;
 			}
 			JavaCommand::All { component } => {
-				super::all_java(&mp, component).await;
+				super::all_java(component).await;
 			}
 		}
 	}

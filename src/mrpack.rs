@@ -5,12 +5,8 @@ use std::{
 };
 
 use color_print::ceprintln;
-use indicatif::MultiProgress;
 
-use crate::{
-	fs,
-	util::{self, LauncherDirs},
-};
+use crate::{fs, state};
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -58,8 +54,8 @@ pub struct MrpackIndexJson {
 	pub files: Vec<MrpackFile>,
 }
 
-pub async fn install(dirs: &LauncherDirs, mrpack: PathBuf) {
-	let mp = MultiProgress::new();
+pub async fn install(mrpack: PathBuf) {
+	let state = state::LauncherState::get();
 
 	let contents = match std::fs::read(mrpack) {
 		Ok(mrpack) => mrpack,
@@ -136,10 +132,7 @@ pub async fn install(dirs: &LauncherDirs, mrpack: PathBuf) {
 	});
 
 	let confirmed = inquire::prompt_confirmation(prompt).unwrap_or_else(|e| {
-		ceprintln!(
-			"<r>failed to prompt confirmation for installing modpack: {}</r>",
-			e
-		);
+		ceprintln!("<r>failed to prompt confirmation for installing modpack: {}</r>", e);
 		std::process::exit(-1);
 	});
 
@@ -150,7 +143,7 @@ pub async fn install(dirs: &LauncherDirs, mrpack: PathBuf) {
 				continue;
 			}
 
-			let Some(dest) = fs::safe_join(&dirs.game_dir(), &file.path) else {
+			let Some(dest) = fs::safe_join(&state.dirs.game_dir(), &file.path) else {
 				ceprintln!("<r>unsafe path in mrpack: {}</>", file.path);
 				std::process::exit(-1);
 			};
@@ -162,13 +155,11 @@ pub async fn install(dirs: &LauncherDirs, mrpack: PathBuf) {
 			let mut file_downloaded = false;
 
 			for download in file.downloads {
-				match util::download_async(
-					&mp,
-					&download,
-					&dest,
-					format!("downloaded {}", file.path),
-				)
-				.await
+				match state
+					.http
+					.to(&dest)
+					.get(&download, &format!("downloaded {}", file.path))
+					.await
 				{
 					Ok(_) => file_downloaded = true,
 					Err(_) => continue,

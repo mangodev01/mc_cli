@@ -1,14 +1,10 @@
 use std::path::Path;
 
-use indicatif::MultiProgress;
-
 use crate::{
 	app::{McLaunchCtx, McLoader},
 	dbg_dev,
-	fabric::schema::{
-		FabricIntermediaryVersion, FabricLoaderJSON, FabricLoaderVersion, FabricVersion,
-	},
-	util,
+	fabric::schema::{FabricIntermediaryVersion, FabricLoaderJson, FabricLoaderVersion, FabricVersion},
+	state,
 	vanilla::schema::{Vanilla, VanillaVersionJson},
 	version,
 };
@@ -18,12 +14,7 @@ pub async fn after_down(ver_path: &Path) {
 		.await
 		.unwrap_or_default();
 
-	let asm = ver_path
-		.join("libs")
-		.join("org")
-		.join("ow2")
-		.join("asm")
-		.join("asm");
+	let asm = ver_path.join("libs").join("org").join("ow2").join("asm").join("asm");
 	let entries = std::fs::read_dir(&asm)
 		.expect("failed to read lib dir")
 		.filter_map(|e| e.ok())
@@ -57,33 +48,25 @@ pub async fn after_down(ver_path: &Path) {
 }
 
 pub async fn down<T: for<'a> McLoader<'a>>(
-	mp: &MultiProgress,
 	loader: &FabricLoaderVersion,
 	version: &FabricVersion,
 	ver: &Path,
-) -> FabricLoaderJSON {
-	intermediary(
-		mp,
-		version,
-		ver,
-		T::intermediary_versions(),
-		T::intermediary_maven(),
-	)
-	.await;
+) -> FabricLoaderJson {
+	let state = state::LauncherState::get();
+
+	intermediary(version, ver, T::intermediary_versions(), T::intermediary_maven()).await;
 
 	let loader_jar_url = format!("{}{}", T::maven(), loader.jar_path(T::id()));
 
 	let jar_path = ver.join("fabric.jar");
 
 	if !jar_path.exists() {
-		let _ = util::download_async(
-			mp,
-			&loader_jar_url,
-			jar_path.as_path(),
-			"downloaded fabric loader jar".to_string(),
-		)
-		.await
-		.expect("failed to download fabric jar");
+		state
+			.http
+			.to(jar_path)
+			.get_bytes(&loader_jar_url, "downloaded fabric loader jar")
+			.await
+			.expect("failed to download fabric jar");
 	}
 
 	let loader_json_url = format!("{}{}", T::maven(), loader.json_path(T::id()));
@@ -92,21 +75,18 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 	let json_path = ver.join("fabric.json");
 
 	let loader_json = if !json_path.exists() {
-		util::download_text_async(
-			mp,
-			&loader_json_url,
-			json_path.as_path(),
-			"downloaded fabric loader json".to_string(),
-		)
-		.await
-		.expect("failed to download fabric loader json")
+		state
+			.http
+			.to(json_path)
+			.get(&loader_json_url, "downloaded fabric loader json")
+			.await
+			.expect("failed to download fabric loader json")
 	} else {
 		std::fs::read_to_string(json_path.as_path()).unwrap()
 	};
 
 	println!("{:#?}", loader_json);
-	let parsed_json: FabricLoaderJSON =
-		serde_json::from_str(&loader_json).expect("failed to parse loader JSON");
+	let parsed_json: FabricLoaderJson = serde_json::from_str(&loader_json).expect("failed to parse loader Json");
 
 	for lib in &parsed_json.libraries.common {
 		let path_from_maven = version::maven_to_path(&lib.name);
@@ -118,14 +98,12 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 			.await
 			.unwrap_or_default();
 
-		let _ = util::download_async(
-			mp,
-			path.as_str(),
-			&lib_path,
-			"downloaded common lib jar".to_owned(),
-		)
-		.await
-		.expect("failed to download common lib jar");
+		state
+			.http
+			.to(lib_path)
+			.get_bytes(&path, "downloaded common lib jar")
+			.await
+			.expect("failed to download common lib jar");
 	}
 
 	println!("downloaded common libs...");
@@ -140,14 +118,12 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 			.await
 			.unwrap_or_default();
 
-		let _ = util::download_async(
-			mp,
-			path.as_str(),
-			&lib_path,
-			"downloaded server lib jar".to_owned(),
-		)
-		.await
-		.expect("failed to download server lib jar");
+		state
+			.http
+			.to(lib_path)
+			.get_bytes(&path, "downloaded server lib jar")
+			.await
+			.expect("failed to download server lib jar");
 	}
 
 	println!("downloaded server libs...");
@@ -162,7 +138,10 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 			.await
 			.unwrap_or_default();
 
-		let _ = util::download_async(mp, &path, &lib_path, "downloaded client lib jar".to_owned())
+		state
+			.http
+			.to(lib_path)
+			.get_bytes(&path, "downloaded client lib jar")
 			.await
 			.expect("failed to download client lib jar");
 	}
@@ -172,47 +151,33 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 }
 
 pub fn launch(ver_dir: &Path, main_class: &str, java_exec: &str, mut ctx: McLaunchCtx) {
-	let text =
-		std::fs::read_to_string(ver_dir.join("version.json")).expect("failed to read version.json");
-	let json: VanillaVersionJson =
-		serde_json::from_str(&text).expect("failed to parse version.json");
+	let text = std::fs::read_to_string(ver_dir.join("version.json")).expect("failed to read version.json");
+	let json: VanillaVersionJson = serde_json::from_str(&text).expect("failed to parse version.json");
 
 	ctx.extra_classpath.push(ver_dir.join("inter.jar"));
 	ctx.extra_classpath.push(ver_dir.join("fabric.jar"));
 
-	let mut vanilla = Vanilla::new(
-		Some(json),
-		Some(ver_dir.to_path_buf()),
-		main_class.to_owned(),
-		false,
-	);
+	let mut vanilla = Vanilla::new(Some(json), Some(ver_dir.to_path_buf()), main_class.to_owned(), false);
 	vanilla.java_exec = java_exec.to_owned();
 
 	vanilla.launch(ctx);
 }
 
-pub async fn intermediary(
-	mp: &MultiProgress,
-	version: &FabricVersion,
-	ver: &Path,
-	intermediary_versions: String,
-	maven: String,
-) {
+pub async fn intermediary(version: &FabricVersion, ver: &Path, intermediary_versions: String, maven: String) {
+	let state = state::LauncherState::get();
+
 	if ver.join("inter.jar").exists() {
 		return;
 	}
 
-	let intermediary_versions_text = util::download_text_no_save_async(
-		mp,
-		&intermediary_versions,
-		"downloaded intermediary version JSON".to_string(),
-	)
-	.await
-	.expect("failed to download intermediary version JSON");
+	let intermediary_versions_text = state
+		.http
+		.get(&intermediary_versions, "downloaded intermediary version json")
+		.await
+		.expect("failed to download intermediary version Json");
 
-	let intermediaries: Vec<FabricIntermediaryVersion> =
-		serde_json::from_str(intermediary_versions_text.as_str())
-			.expect("failed to deserialize intermediary version JSON");
+	let intermediaries: Vec<FabricIntermediaryVersion> = serde_json::from_str(intermediary_versions_text.as_str())
+		.expect("failed to deserialize intermediary version Json");
 	let mut intermediary: &FabricIntermediaryVersion = &FabricIntermediaryVersion {
 		maven: "".to_string(),
 		version: "".to_string(),
@@ -228,13 +193,11 @@ pub async fn intermediary(
 
 	let maven_path = version::maven_to_path(&intermediary.maven);
 	let maven_path_with_domain = format!("{}{}", maven, maven_path);
-	dbg_dev!(&maven_path_with_domain);
-	let _ = util::download_async(
-		mp,
-		maven_path_with_domain.as_str(),
-		ver.join("inter.jar").as_ref(),
-		"downloaded intermediary...".to_string(),
-	)
-	.await
-	.expect("failed to download intermediary");
+
+	let _ = state
+		.http
+		.to(ver.join("inter.jar"))
+		.get_bytes(maven_path_with_domain, "downloaded intermediary...")
+		.await
+		.expect("failed to download intermediary");
 }
