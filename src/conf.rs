@@ -1,6 +1,7 @@
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize, Serialize, Default, Debug, Clone)]
+#[derive(Deserialize, Serialize, JsonSchema, Default, Debug, Clone)]
 #[serde(default)]
 pub struct Conf {
 	#[serde(default)]
@@ -13,21 +14,21 @@ pub struct Conf {
 	pub java: JavaConf,
 }
 
-#[derive(Deserialize, Serialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, JsonSchema, Clone)]
 #[serde(default)]
 pub struct GameConf {
 	/// whether or not to separate game directories for each version (default: false)
 	pub game_dir_mode: GameDirMode,
 }
 
-#[derive(Deserialize, Serialize, Debug, Clone, Default)]
+#[derive(Deserialize, Serialize, Debug, JsonSchema, Clone, Default)]
 #[serde(default)]
 pub struct JavaConf {
 	/// whether or not to use the jre in your $PATH (default: false)
 	pub use_system: bool,
 }
 
-#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Deserialize, Serialize, Debug, JsonSchema, Clone, Copy, PartialEq, Eq)]
 pub enum GameDirMode {
 	/// use the same game directory for all versions (default)
 	Shared,
@@ -39,7 +40,7 @@ pub enum GameDirMode {
 	SharedSaves,
 }
 
-#[derive(Deserialize, Serialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, JsonSchema, Clone)]
 #[serde(default)]
 pub struct DownloadsConf {
 	/// whether or not to verify file hashes (if available) (default: false)

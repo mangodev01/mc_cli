@@ -2,7 +2,8 @@
 - [x] FINISH java installation management
 - [x] refactor so its actually maintainable
 - [x] .mrpack support
-- [ ] autocompletion
+- [x] completion
+- [x] json schema generation
 - [ ] multithreaded java install
 - [ ] modrinth search request pagination
 - [ ] bmclapi support

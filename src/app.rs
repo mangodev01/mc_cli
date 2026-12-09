@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use clap::Parser;
+use clap::{Parser, ValueHint};
 use indicatif::MultiProgress;
 
 use crate::{conf, java, modrinth, util::LauncherDirs};
@@ -147,22 +147,34 @@ impl<'a> IntoMcCtx<'a> for AgentLoaderLaunchArgs {
 #[derive(clap::Subcommand, Debug)]
 pub enum Subcommand {
 	#[command(next_help_heading = "launch minecraft")]
+	#[command(about = "launch minecraft")]
 	Vanilla(LaunchArgs),
+	#[command(about = "launch minecraft with javaagents")]
 	Javaagent(JavaagentLaunchArgs),
+	#[command(about = "launch minecraft with fabric")]
 	Fabric(AgentLoaderLaunchArgs),
+	#[command(about = "launch minecraft with legacy fabric")]
 	Labric(AgentLoaderLaunchArgs),
+	#[command(about = "launch minecraft with babric")]
 	Babric(AgentLoaderLaunchArgs),
+	#[command(about = "launch minecraft with ornithe")]
 	Ornithe(AgentLoaderLaunchArgs),
+	#[command(about = "launch minecraft with quilt")]
 	Quilt(AgentLoaderLaunchArgs),
+	#[command(about = "launch minecraft with liteloader")]
 	Liteloader(LoaderLaunchArgs),
+	#[command(about = "launch minecraft with rift")]
 	Rift(LoaderLaunchArgs),
+	#[command(about = "launch minecraft with risugami")]
 	Risugami(LoaderLaunchArgs),
 
 	#[command(next_help_heading = "installation management")]
 	#[command(about = "install a modpack from an .mrpack")]
 	Install {
+		#[arg(value_hint = ValueHint::FilePath)]
 		mrpack: PathBuf,
 	},
+
 	#[command(about = "modrinth integration")]
 	#[clap(aliases = &["mr", "m"])]
 	Modrinth {
@@ -186,6 +198,15 @@ pub enum Subcommand {
 		#[command(subcommand)]
 		action: java::JavaCommand,
 	},
+
+	#[command(about = "generate a completion script")]
+	#[clap(aliases = &["completions", "completion"])]
+	Complete {
+		shell: clap_complete::Shell
+	},
+
+	#[command(about = "generate a conf schema json")]
+	Schema,
 }
 
 #[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]

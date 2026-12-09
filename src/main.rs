@@ -28,7 +28,7 @@ mod vanilla;
 /// other
 mod mrpack;
 
-use clap::Parser;
+use clap::{CommandFactory as _, Parser};
 use cli_table::{Cell as _, Table};
 use color_print::ceprintln;
 use directories::ProjectDirs;
@@ -111,6 +111,8 @@ async fn main() {
 	let app = app::App::parse();
 
 	match app.command {
+		Subcommand::Complete { shell } => clap_complete::generate(shell, &mut app::App::command(), env!("CARGO_PKG_NAME"), &mut std::io::stdout()),
+		Subcommand::Schema => println!("{}", serde_json::to_string_pretty(&schemars::schema_for!(conf::Conf)).unwrap()),
 		Subcommand::Vanilla(a) => run::<Vanilla>(a, conf, dirs).await,
 		Subcommand::Javaagent(a) => run::<Vanilla>(a, conf, dirs).await,
 		Subcommand::Fabric(a) => run::<Fabric>(a, conf, dirs).await,

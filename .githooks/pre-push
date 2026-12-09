@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+if cargo fmt --all -- --check; then
+	exit 0
+fi
+
+echo "formatting..." >&2
+cargo fmt
+echo "formatted"
+exit -1
