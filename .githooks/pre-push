@@ -1,11 +1,19 @@
 #!/bin/sh
 set -eu
 
-if cargo fmt --all -- --check; then
+if cargo fmt --all -- --check >/dev/null 2>&1; then
 	exit 0
 fi
 
-echo "formatting..." >&2
-cargo fmt
-echo "formatted"
-exit -1
+if ! git diff --quiet || ! git diff --cached --quiet; then
+	echo "pre-push: needs formatting, but you have uncommitted changes. commit or stash first." >&2
+	exit 1
+fi
+
+echo "formatting" >&2
+cargo fmt --all
+echo "formatted" >&2
+git add -u
+git commit --no-verify -m "chore: cargo fmt"
+echo "committed formatting, push again" >&2
+exit 1
