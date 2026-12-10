@@ -57,7 +57,7 @@ fn parse_facets(
 impl schema::File {
 	pub async fn download(&self, path: &Path) -> anyhow::Result<()> {
 		let state = state::LauncherState::get();
-		let res = state.http.cli.get(&self.url).send().await?;
+		let res = state.http.cli.get(&self.url).send().await?.error_for_status()?;
 
 		let pb = ProgressBar::new(res.content_length().unwrap_or(0));
 
@@ -174,7 +174,9 @@ async fn install_inner(
 
 	ensure!(
 		res.game_versions.contains(game_version),
-		format!("mod {} doesnt support game version {}", name, game_version)
+		"mod {} doesnt support game version {}",
+		name,
+		game_version
 	);
 
 	if let Some(loader) = loader {
@@ -222,7 +224,7 @@ async fn install_inner(
 						file.filename, file.url
 					)
 				})
-				.is_ok_and(|x| x)
+				.context("failed to prompt for confirmation")?
 			} else {
 				true
 			};
@@ -231,11 +233,13 @@ async fn install_inner(
 				let dir = dirs.dir_for_modrinth(kind).context("unimplemented")?;
 
 				let file_name = fs::safe_file_name(&file.filename)
-					.context(format!("unsafe filename from modrinth: {}", file.filename))?;
+					.with_context(|| format!("unsafe filename from modrinth: {}", file.filename))?;
 
 				let download_path = dir.join(file_name);
 
-				file.download(&download_path).await.unwrap();
+				file.download(&download_path)
+					.await
+					.with_context(|| format!("failed to download {}", download_path.display()))?;
 
 				if matches!(kind, schema::ModrinthProjectType::Modpack) {
 					mrpack::install(download_path).await;

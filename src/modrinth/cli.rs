@@ -16,6 +16,7 @@ pub struct ModrinthCmd {
 pub enum ModrinthAction {
 	#[clap(alias = "s")]
 	Search {
+		#[arg(default_value = "")]
 		query: String,
 
 		#[arg(short, long, default_value = "relevance")]
