@@ -1,7 +1,5 @@
 use std::{fs, path::Path};
 
-use color_print::ceprintln;
-
 use crate::{
 	app::{McCtx, McLaunchCtx, McLoader},
 	maven::{MavenMetadataRoot, MavenPomDependency, MavenPomProject},
@@ -24,7 +22,7 @@ pub fn get_ver<'a>(versions: &'a [String], version: &'a str) -> &'a str {
 		.iter()
 		.find(|&ver| ver == version)
 		.unwrap_or_else(|| {
-			ceprintln!("<r>version {} not found, terminating...</>", version);
+			log::error!("version {} not found, terminating...", version);
 			std::process::exit(-1);
 		})
 		.as_str()

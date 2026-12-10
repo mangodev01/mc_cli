@@ -1,13 +1,12 @@
 mod schema;
 
+use color_print::cprintln;
 pub use schema::*;
 
 use std::{
 	collections::BTreeMap,
 	path::{Path, PathBuf},
 };
-
-use color_print::{ceprintln, cprintln};
 
 use crate::{fs, state};
 
@@ -24,7 +23,7 @@ async fn fetch_java_index() -> anyhow::Result<schema::VanillaAllJavaVersions> {
 async fn all_java(comp: &Option<JavaComponent>) {
 	let index = fetch_java_index().await.expect("failed to fetch java version index");
 	let Some(ref mut platform) = index.platform() else {
-		ceprintln!("<r>no java versions for your current platform are available</>");
+		log::error!("no java versions for your current platform are available");
 		return;
 	};
 
@@ -107,10 +106,7 @@ async fn install_java(ver: &VanillaJavaVersion, java_version: &JavaVersion) -> O
 
 	// skip download if already present
 	if get_java_from_home(&java_dir).is_file() {
-		cprintln!(
-			"<g>java {} is already installed, using that one...</>",
-			ver.version.name
-		);
+		log::info!("java {} is already installed, using that one...", ver.version.name);
 		return Some(java_dir);
 	}
 
@@ -125,14 +121,14 @@ async fn install_java(ver: &VanillaJavaVersion, java_version: &JavaVersion) -> O
 	{
 		Ok(manifest) => manifest,
 		Err(e) => {
-			ceprintln!("<r>failed to download vanilla java version manifest: {}</>", e);
+			log::error!("failed to download vanilla java version manifest: {}", e);
 			return None;
 		}
 	};
 
 	if state.conf.downloads.verify_hashes && !fs::verify_sha1_txt(&manifest, &ver.manifest.sha1) {
-		ceprintln!(
-			"<y>java version manifest didn't match hash {}, using system java...</>",
+		log::warn!(
+			"java version manifest didn't match hash {}, using system java...",
 			ver.manifest.sha1
 		);
 		return None;
@@ -161,26 +157,22 @@ async fn install_java(ver: &VanillaJavaVersion, java_version: &JavaVersion) -> O
 				.to(&dest)
 				.get_bytes(url, &format!("downloading java file {}", path))
 				.await
-				.inspect_err(|e| ceprintln!("failed to download $JAVA_HOME/{}: {e}", path))
+				.inspect_err(|e| log::error!("failed to download $JAVA_HOME/{}: {e}", path))
 				.ok()?;
 
 			let sha1 = downloads.raw.sha1;
 
 			if state.conf.downloads.verify_hashes && !fs::verify_sha1(&dest, &sha1).await {
-				ceprintln!(
-					"<y>file {} didn't match hash {}, using system java...</>",
-					dest.to_string_lossy(),
+				log::warn!(
+					"file {} didn't match hash {}, using system java...",
+					dest.display(),
 					sha1
 				);
 				return None;
 			}
 
 			if executable && let Err(e) = fs::chmod_plus_x(&dest).await {
-				ceprintln!(
-					"<y>failed to change permissions for file {}: {}</>",
-					dest.to_string_lossy(),
-					e
-				);
+				log::warn!("failed to change permissions for file {}: {}", dest.display(), e);
 			}
 		} else if let schema::VanillaJavaVersionEntry::Link { target } = entry {
 			let link = dest.join(target);
@@ -194,12 +186,7 @@ async fn install_java(ver: &VanillaJavaVersion, java_version: &JavaVersion) -> O
 			.unwrap_or_default();
 
 		if let Err(e) = fs::symlink(&target, &dest) {
-			ceprintln!(
-				"<y>failed to link {} to {}: {}</>",
-				dest.to_string_lossy(),
-				target.to_string_lossy(),
-				e
-			);
+			log::warn!("failed to link {} to {}: {}", dest.display(), target.display(), e);
 		}
 	}
 
@@ -210,7 +197,7 @@ async fn install_java(ver: &VanillaJavaVersion, java_version: &JavaVersion) -> O
 pub async fn fetch_java(java_version: &JavaVersion) -> Option<PathBuf> {
 	let all = fetch_java_index()
 		.await
-		.inspect_err(|e| ceprintln!("<r>failed to download java runtime index json: {}</>", e))
+		.inspect_err(|e| log::error!("failed to download java runtime index json: {}", e))
 		.ok()?;
 
 	if let Some(vers) = all.platform()

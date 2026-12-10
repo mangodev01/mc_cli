@@ -1,4 +1,5 @@
 - [x] anyhow
+- [x] logging
 - [x] shared launcher state
 - [x] config option for gamedirs to be in the verdirs, unsure tho
 - [x] FINISH java installation management

@@ -7,6 +7,9 @@ use crate::{java, modrinth};
 #[derive(Parser, Debug)]
 #[clap(name = "mc_cli", version = env!("CARGO_PKG_VERSION"))]
 pub struct App {
+	#[arg(short, long, action = clap::ArgAction::Count, global = true)]
+	pub verbose: u8,
+
 	#[clap(subcommand)]
 	pub command: Subcommand,
 }

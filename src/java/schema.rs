@@ -3,7 +3,6 @@ use std::{
 	fmt::Display,
 };
 
-use color_print::{ceprintln, cprintln};
 use serde::Deserialize;
 
 pub const JAVA_RUNTIME_INDEX_URL: &str =
@@ -204,10 +203,10 @@ impl JavaCommand {
 			JavaCommand::Install(version) => {
 				match super::fetch_java(version).await {
 					Some(path) => {
-						cprintln!("<g>installed {} at {}</>", version.to_string(), path.to_string_lossy());
+						log::info!("installed {} at {}", version.to_string(), path.to_string_lossy());
 					}
 					None => {
-						ceprintln!("<r>failed to install {}</>", version.to_string());
+						log::error!("failed to install {}", version.to_string());
 					}
 				};
 			}

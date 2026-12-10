@@ -4,8 +4,6 @@ use std::{
 	path::PathBuf,
 };
 
-use color_print::ceprintln;
-
 use crate::{fs, state};
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
@@ -132,7 +130,7 @@ pub async fn install(mrpack: PathBuf) {
 	});
 
 	let confirmed = inquire::prompt_confirmation(prompt).unwrap_or_else(|e| {
-		ceprintln!("<r>failed to prompt confirmation for installing modpack: {}</r>", e);
+		log::error!("failed to prompt confirmation for installing modpack: {}", e);
 		std::process::exit(-1);
 	});
 
@@ -144,7 +142,7 @@ pub async fn install(mrpack: PathBuf) {
 			}
 
 			let Some(dest) = fs::safe_join(&state.dirs.game_dir(), &file.path) else {
-				ceprintln!("<r>unsafe path in mrpack: {}</>", file.path);
+				log::error!("unsafe path in mrpack: {}", file.path);
 				std::process::exit(-1);
 			};
 

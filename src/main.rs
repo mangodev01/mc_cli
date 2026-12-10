@@ -3,6 +3,7 @@ mod assets;
 mod conf;
 mod fs;
 mod java;
+mod log;
 mod maven;
 mod mem;
 mod modrinth;
@@ -32,7 +33,6 @@ mod mrpack;
 
 use clap::{CommandFactory as _, Parser};
 use cli_table::{Cell as _, Table};
-use color_print::ceprintln;
 
 use crate::{
 	app::{McLoader, Subcommand},
@@ -72,8 +72,11 @@ async fn run_tweak<L: for<'a> McLoader<'a> + Default>(args: impl for<'b> app::In
 
 #[tokio::main]
 async fn main() {
-	let state = LauncherState::get();
 	let app = app::App::parse();
+
+	log::init(app.verbose);
+
+	let state = LauncherState::get();
 
 	match app.command {
 		Subcommand::Complete { shell } => clap_complete::generate(
@@ -107,7 +110,7 @@ async fn main() {
 			let cmd = modrinth::cli::ModrinthCmd::from(cmd);
 
 			if let Err(e) = cmd.handle().await {
-				ceprintln!("<r>{}</>", e);
+				::log::error!("{}", e);
 				std::process::exit(-1);
 			};
 		}
@@ -119,7 +122,7 @@ async fn main() {
 				let ver_dir = state.dirs.vers_dir().join(&name);
 
 				if !ver_dir.is_dir() {
-					ceprintln!("<r>version not installed: {}</>", name);
+					::log::error!("version not installed: {}", name);
 					std::process::exit(-1);
 				}
 

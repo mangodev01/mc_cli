@@ -2,7 +2,6 @@ use std::path::Path;
 
 use crate::{
 	app::{McLaunchCtx, McLoader},
-	dbg_dev,
 	fabric::schema::{FabricIntermediaryVersion, FabricLib, FabricLoaderJson, FabricLoaderVersion, FabricVersion},
 	state,
 	util::LauncherDirs,
@@ -71,7 +70,6 @@ pub async fn down<T: for<'a> McLoader<'a>>(
 	}
 
 	let loader_json_url = format!("{}{}", T::maven(), loader.json_path(T::id()));
-	dbg_dev!(&loader_json_url);
 
 	let loader_json = state
 		.http

@@ -1,5 +1,3 @@
-use color_print::ceprintln;
-
 use crate::app::{McCtx, McLaunchCtx, McLoader};
 use crate::{fabric_like, state};
 
@@ -24,7 +22,7 @@ pub fn get_ver(versions: Vec<FabricVersion>, version: &str) -> FabricVersion {
 	});
 
 	if !found {
-		ceprintln!("<r>version {} not found, terminating...</>", version);
+		log::error!("version {} not found, terminating...", version);
 		std::process::exit(-1);
 	}
 

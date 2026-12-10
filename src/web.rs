@@ -37,7 +37,13 @@ impl Http {
 	}
 
 	pub async fn get_bytes(&self, url: impl AsRef<str>, msg: impl ToString) -> anyhow::Result<Vec<u8>> {
-		let resp = self.cli.get(url.as_ref()).send().await?.error_for_status()?;
+		let url = url.as_ref();
+
+		log::trace!("GET {url}");
+
+		let resp = self.cli.get(url).send().await?.error_for_status()?;
+
+		log::trace!("{} {url} ({} bytes)", resp.status(), resp.content_length().unwrap_or(0));
 
 		let total = resp.content_length().unwrap_or(0);
 		let pb = util::pb(&self.mp, total);
@@ -80,10 +86,12 @@ impl Http {
 		if let Some(ref dest) = self.next_dest
 			&& dest.is_file()
 		{
+			log::trace!("cache hit: {}", dest.display());
 			let bytes = tokio::fs::read(dest).await?;
 
 			Ok(serde_json::from_slice::<T>(&bytes)?)
 		} else {
+			log::trace!("cache miss: {}", url.as_ref());
 			self.json(url, msg).await
 		}
 	}

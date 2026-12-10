@@ -1,6 +1,5 @@
 use std::{collections::HashMap, path::PathBuf};
 
-use color_print::ceprintln;
 use serde::Deserialize;
 
 use crate::java;
@@ -295,7 +294,7 @@ pub fn get_ver_json_url<'a>(manifest: &'a VanillaManifest, version: &'a str) -> 
 		.iter()
 		.find(|&ver| ver.id == version)
 		.unwrap_or_else(|| {
-			ceprintln!("<r>version {} not found, terminating...</>", version);
+			log::error!("version {} not found, terminating...", version);
 			std::process::exit(-1);
 		})
 		.url

@@ -1,6 +1,5 @@
 use std::sync::OnceLock;
 
-use color_print::ceprintln;
 use directories::ProjectDirs;
 
 use crate::{
@@ -27,7 +26,7 @@ impl LauncherState {
 			match toml::from_str::<conf::Conf>(&conf) {
 				Ok(conf) => conf,
 				Err(e) => {
-					ceprintln!("<r>{}</>", e);
+					log::error!("{}", e);
 
 					std::process::exit(-1)
 				}

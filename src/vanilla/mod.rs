@@ -1,5 +1,4 @@
 use crate::{fs, java, state};
-use color_print::ceprintln;
 use jars::JarOptionBuilder;
 use std::{
 	collections::HashMap,
@@ -85,7 +84,7 @@ impl<'a> Vanilla {
 						.expect("failed to download library");
 
 					if state.conf.downloads.verify_hashes && !fs::verify_sha1(&download_path, &sha1).await {
-						ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
+						log::error!("file {} didn't match hash {}", name, sha1);
 						std::process::exit(-1);
 					}
 
@@ -117,7 +116,7 @@ impl<'a> Vanilla {
 							.expect("failed to download classifier lib");
 
 						if state.conf.downloads.verify_hashes && !fs::verify_sha1(&download_path, &sha1).await {
-							ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
+							log::error!("file {} didn't match hash {}", name, sha1);
 							std::process::exit(-1);
 						}
 
@@ -196,7 +195,7 @@ impl<'a> Vanilla {
 
 					if destination.is_file() {
 						if state.conf.downloads.verify_hashes && !fs::verify_sha1(&destination, &sha1).await {
-							ceprintln!("<y>file {} didn't match hash {}, redownloading...</>", name, sha1);
+							log::warn!("file {} didn't match hash {}, redownloading...", name, sha1);
 						} else {
 							return Ok(hash);
 						}
@@ -221,7 +220,7 @@ impl<'a> Vanilla {
 					};
 
 					if state.conf.downloads.verify_hashes && !fs::verify_sha1(&destination, &sha1).await {
-						ceprintln!("<r>file {} didn't match hash {}</>", name, sha1);
+						log::error!("file {} didn't match hash {}", name, sha1);
 						std::process::exit(-1);
 					}
 
@@ -303,10 +302,7 @@ impl<'a> McLoader<'a> for Vanilla {
 			if state.conf.downloads.verify_hashes
 				&& !fs::verify_sha1(&client_jar_path, &version_json.downloads.client.sha1).await
 			{
-				ceprintln!(
-					"<r>client jar didn't match hash {}</>",
-					version_json.downloads.client.sha1
-				);
+				log::error!("client jar didn't match hash {}", version_json.downloads.client.sha1);
 				std::process::exit(-1);
 			}
 		}
