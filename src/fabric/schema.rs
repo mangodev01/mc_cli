@@ -78,7 +78,7 @@ pub struct FabricLoaderJson {
 pub struct FabricLibraries {
 	pub client: Vec<FabricLib>,
 	pub common: Vec<FabricLib>,
-	pub server: Vec<FabricLib>,
+	//pub server: Vec<FabricLib>,
 }
 
 #[derive(Deserialize, Debug, Clone)]

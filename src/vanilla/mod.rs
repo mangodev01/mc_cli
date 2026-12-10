@@ -163,22 +163,16 @@ impl<'a> Vanilla {
 
 		let indexes_path = &indexes_dir.join(format!("{}.json", version_json.asset_index.id));
 
-		let asset_index = if !indexes_path.is_file() {
-			let asset_index_url = version_json.asset_index.url.clone();
+		let asset_index_url = version_json.asset_index.url;
 
-			state
-				.http
-				.to(indexes_path)
-				.get(&asset_index_url, "downloaded asset index")
-				.await
-				.expect("failed to download asset index json")
-		} else {
-			tokio::fs::read_to_string(indexes_path).await.unwrap()
-		};
+		let asset_index = state
+			.http
+			.to(indexes_path)
+			.json_cached::<AssetIndexJson>(&asset_index_url, "downloaded asset index")
+			.await
+			.expect("failed to download asset index json");
 
-		let asset_index_json: AssetIndexJson =
-			serde_json::from_str(&asset_index).expect("failed to parse asset index json");
-		let assets = asset_index_json.objects;
+		let assets = asset_index.objects;
 
 		let semaphore = Arc::new(Semaphore::new(state.conf.downloads.max_concurrent_downloads));
 
@@ -246,13 +240,11 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		mem::check_if_valid(ctx.limit);
 
-		let manifest_txt = state
+		let manifest = state
 			.http
-			.get(&Self::game_versions(), "downloaded vanilla manifest")
+			.json::<schema::VanillaManifest>(&Self::game_versions(), "downloaded vanilla manifest")
 			.await
 			.expect("failed to download vanilla manifest");
-
-		let manifest: schema::VanillaManifest = serde_json::from_str(&manifest_txt).unwrap();
 
 		let version = ctx.opt_version.unwrap_or_else(|| {
 			if state.conf.downloads.default_to_snapshot {
@@ -266,17 +258,16 @@ impl<'a> McLoader<'a> for Vanilla {
 
 		let binding = vers.join(version);
 		let ver = ctx.version_dir.unwrap_or(&binding);
+		let dirs = state.dirs.clone().with_version_dir(ver);
 
 		self.ver_dir = Some(ver.to_path_buf());
 
-		let libs = ver.join("libs");
-
-		util::create_ver_dirs(ver);
+		let libs = dirs.libs_dir();
 
 		let ver_url = schema::get_ver_json_url(&manifest, version);
 
-		let ver_json_path = ver.join("version.json");
-		let client_jar_path = ver.join("client.jar");
+		let ver_json_path = dirs.ver_json();
+		let client_jar_path = dirs.client_jar();
 
 		let text = if ver_json_path.is_file() {
 			std::fs::read_to_string(ver_json_path).expect("failed to read version.json")
@@ -346,6 +337,7 @@ impl<'a> McLoader<'a> for Vanilla {
 		};
 
 		let state = state::LauncherState::get();
+		let dirs = state.dirs.clone().with_version_dir(ver_dir);
 		let game_dir = util::resolve_game_dir(state.dirs.clone(), ver_dir.into(), state.conf.clone());
 
 		let assets_dir = state.dirs.assets_dir();
@@ -356,10 +348,14 @@ impl<'a> McLoader<'a> for Vanilla {
 		}
 
 		let mut classpath_paths = util::list_files_recursively(&libs);
+
 		classpath_paths.retain(|p| matches!(p.extension().and_then(|e| e.to_str()), Some("jar" | "zip")));
+
 		classpath_paths = util::launchwrapper_first(classpath_paths);
-		classpath_paths.push(ver_dir.join("client.jar"));
+
+		classpath_paths.push(dirs.client_jar());
 		classpath_paths.extend(ctx.extra_classpath);
+
 		let classpath = if std::env::consts::OS == "windows" {
 			classpath_paths
 				.iter()
@@ -377,7 +373,7 @@ impl<'a> McLoader<'a> for Vanilla {
 		let mut jvm_args: Vec<String> = vec![format!("-Xmx{}", ctx.limit)];
 
 		if ctx.javaagent {
-			let agents_dir = game_dir.join("agents");
+			let agents_dir = dirs.agents_dir();
 			std::fs::create_dir_all(&agents_dir).unwrap_or_default();
 
 			let dir = std::fs::read_dir(agents_dir);
@@ -393,7 +389,7 @@ impl<'a> McLoader<'a> for Vanilla {
 					}
 				}
 			} else if let Err(e) = dir {
-				eprintln!("there was an error while reading javaagent mods from javaagents dir: {e}");
+				eprintln!("there was an error while reading javaagent mods from agents dir: {e}");
 			}
 		}
 

@@ -6,7 +6,7 @@ use crate::{
 	app::{McCtx, McLaunchCtx, McLoader},
 	maven::{MavenMetadataRoot, MavenPomDependency, MavenPomProject},
 	rift::schema::Rift,
-	state, util,
+	state,
 	vanilla::{
 		MOJANG_LIBS,
 		schema::{Vanilla, VanillaVersionJson},
@@ -70,19 +70,11 @@ impl<'a> McLoader<'a> for Rift {
 	async fn install(&mut self, ctx: &'a McCtx<'a>) {
 		let state = state::LauncherState::get();
 
-		let meta_txt = state
+		let meta = state
 			.http
-			.get(&Self::loader_versions(), "acquired maven-metadata.xml")
+			.xml::<MavenMetadataRoot>(&Self::loader_versions(), "downloaded maven-metadata.xml")
 			.await
 			.expect("failed to download rift maven-metadata.xml");
-
-		let meta: MavenMetadataRoot = match serde_xml_rs::from_str(&meta_txt) {
-			Ok(meta) => meta,
-			Err(e) => {
-				eprintln!("failed to parse maven-metadata.xml: {}", e);
-				std::process::exit(-1);
-			}
-		};
 
 		let versions = meta
 			.versioning
@@ -100,28 +92,17 @@ impl<'a> McLoader<'a> for Rift {
 		let pom_url = format!("{}/rift-{}.pom", base_url, ver);
 		let jar_url = format!("{}/rift-{}.jar", base_url, ver);
 
-		let pom_txt = state
+		let mut pom = state
 			.http
-			.get(&pom_url, "downloaded rift pom")
+			.xml::<MavenPomProject>(&pom_url, "downloaded rift pom")
 			.await
 			.expect("failed to download rift pom");
 
-		println!("{:#?}", pom_txt);
-
-		let mut pom: MavenPomProject = match serde_xml_rs::from_str(&pom_txt) {
-			Ok(pom) => pom,
-			Err(e) => {
-				eprintln!("failed to parse {}: {}", pom_url, e);
-				std::process::exit(-1);
-			}
-		};
-
 		let vers = state.dirs.vers_dir();
 		let ver_path = vers.join(format!("rift-{}", ver));
-		let lib_path = ver_path.join("libs");
-		let jar_path = ver_path.join("rift.jar");
-
-		util::create_ver_dirs(&ver_path);
+		let dirs = state.dirs.clone().with_version_dir(&ver_path);
+		let lib_path = dirs.libs_dir();
+		let jar_path = dirs.rift_jar();
 
 		pom.dependencies.dependency.push(MavenPomDependency {
 			group_id: "org.ow2.asm".to_string(),

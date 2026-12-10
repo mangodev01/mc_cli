@@ -13,17 +13,12 @@ use crate::{fs, state};
 
 async fn fetch_java_index() -> Result<schema::VanillaAllJavaVersions, Box<dyn std::error::Error>> {
 	let state = state::LauncherState::get();
-	let all_txt = state
+
+	// ig, idek anymore
+	Ok(state
 		.http
-		.get(schema::JAVA_RUNTIME_INDEX_URL, "downloaded java runtime index json")
-		.await?;
-
-	let mut all_de = serde_json::Deserializer::from_str(&all_txt);
-
-	// hack :)
-	Ok(serde_path_to_error::deserialize::<_, schema::VanillaAllJavaVersions>(
-		&mut all_de,
-	)?)
+		.json::<schema::VanillaAllJavaVersions>(schema::JAVA_RUNTIME_INDEX_URL, "downloaded java runtime index json")
+		.await?)
 }
 
 async fn all_java(comp: &Option<JavaComponent>) {

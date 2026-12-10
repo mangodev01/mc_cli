@@ -4,8 +4,8 @@ use crate::app::{McCtx, McLaunchCtx, McLoader};
 use crate::{fabric_like, state};
 
 use crate::fabric::schema::{Fabric, FabricLoaderVersion, FabricVersion};
+use crate::mem;
 use crate::vanilla::schema::Vanilla;
-use crate::{mem, util};
 
 pub mod schema;
 
@@ -37,28 +37,24 @@ impl<'a> McLoader<'a> for schema::Fabric {
 
 		mem::check_if_valid(ctx.limit);
 
-		let game_versions = state
+		let versions = state
 			.http
-			.get(&Fabric::game_versions(), "downloaded fabric game versions json")
+			.json::<Vec<FabricVersion>>(&Fabric::game_versions(), "downloaded fabric game versions json")
 			.await
 			.expect("failed to download fabric game versions json");
 
-		let versions: Vec<FabricVersion> =
-			serde_json::from_str(game_versions.as_str()).expect("failed to parse fabric game versions Json");
 		let ver = if let Some(version) = ctx.opt_version {
 			get_ver(versions, version)
 		} else {
 			versions.into_iter().next().unwrap()
 		};
 
-		let loader_versions_json = state
+		let loader_versions = state
 			.http
-			.get(&Fabric::loader_versions(), "downloaded loader versions json")
+			.json::<Vec<FabricLoaderVersion>>(&Fabric::loader_versions(), "downloaded loader versions json")
 			.await
 			.expect("failed to download loader versions json");
 
-		let loader_versions: Vec<FabricLoaderVersion> =
-			serde_json::from_str(&loader_versions_json).expect("failed to parse fabric loader versions json");
 		let loader = if let Some(ver_str) = ctx.opt_loader_version {
 			&loader_versions
 				.into_iter()
@@ -77,8 +73,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 
 		let vers = state.dirs.vers_dir();
 		let ver_path = vers.join(format!("fabric-{}", ver.version));
-
-		util::create_ver_dirs(&ver_path);
+		let dirs = state.dirs.clone().with_version_dir(&ver_path);
 
 		let mut vanilla = Vanilla::default();
 
@@ -96,7 +91,7 @@ impl<'a> McLoader<'a> for schema::Fabric {
 
 		let parsed_json = fabric_like::down::<Fabric>(loader, &ver, &ver_path).await;
 
-		fabric_like::after_down(&ver_path).await;
+		fabric_like::after_down(&dirs).await;
 
 		self.ver_dir = Some(ver_path);
 		self.main_class = parsed_json.main_class.client;

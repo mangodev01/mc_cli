@@ -50,8 +50,8 @@ impl LauncherDirs {
 		self
 	}
 
-	pub fn with_version_dir(mut self, version_dir: PathBuf) -> Self {
-		self.version_dir = Some(version_dir);
+	pub fn with_version_dir(mut self, version_dir: impl Into<PathBuf>) -> Self {
+		self.version_dir = Some(version_dir.into());
 		self
 	}
 
@@ -64,18 +64,22 @@ impl LauncherDirs {
 		self.get_or_create(self.root_dir.join("assets"))
 	}
 
+	fn shared_game_dir(&self) -> PathBuf {
+		self.root_dir.join("game")
+	}
+
 	pub fn game_dir(&self) -> PathBuf {
 		let game_dir = match self.game_dir_mode {
-			conf::GameDirMode::Shared => self.root_dir.join("game"),
+			conf::GameDirMode::Shared => self.shared_game_dir(),
 			conf::GameDirMode::Separate => self
 				.version_dir
 				.as_ref()
 				.map(|ver_dir| ver_dir.join("game"))
-				.unwrap_or_else(|| self.root_dir.join("game")),
+				.unwrap_or_else(|| self.shared_game_dir()),
 			conf::GameDirMode::SharedSaves => match self.version_dir.as_ref() {
 				Some(ver_dir) => {
 					let game_dir = ver_dir.join("game");
-					let shared_saves = self.root_dir.join("game").join("saves");
+					let shared_saves = self.shared_game_dir().join("saves");
 
 					let _ = std::fs::create_dir_all(&game_dir);
 					let _ = std::fs::create_dir_all(&shared_saves);
@@ -88,11 +92,47 @@ impl LauncherDirs {
 
 					game_dir
 				}
-				None => self.root_dir.join("game"),
+				None => self.shared_game_dir(),
 			},
 		};
 
 		self.get_or_create(game_dir)
+	}
+
+	fn ver_file(&self, file: &str) -> PathBuf {
+		self.version_dir.clone().unwrap().join(file)
+	}
+
+	fn ver_dir(&self, dir: &str) -> PathBuf {
+		self.get_or_create(self.ver_file(dir))
+	}
+
+	pub fn ver_json(&self) -> PathBuf {
+		self.ver_file("version.json")
+	}
+
+	pub fn fabric_json(&self) -> PathBuf {
+		self.ver_file("fabric.json")
+	}
+
+	pub fn inter_jar(&self) -> PathBuf {
+		self.ver_file("inter.jar")
+	}
+
+	pub fn rift_jar(&self) -> PathBuf {
+		self.ver_file("rift.jar")
+	}
+
+	pub fn client_jar(&self) -> PathBuf {
+		self.ver_file("client.jar")
+	}
+
+	pub fn fabric_jar(&self) -> PathBuf {
+		self.ver_file("fabric.jar")
+	}
+
+	pub fn libs_dir(&self) -> PathBuf {
+		self.ver_dir("libs")
 	}
 
 	pub fn root_dir(&self) -> PathBuf {
@@ -101,6 +141,10 @@ impl LauncherDirs {
 
 	pub fn mods_dir(&self) -> PathBuf {
 		self.get_or_create(self.game_dir().join("mods"))
+	}
+
+	pub fn agents_dir(&self) -> PathBuf {
+		self.get_or_create(self.game_dir().join("agents"))
 	}
 
 	pub fn vers_dir(&self) -> PathBuf {
@@ -304,8 +348,4 @@ pub fn resolve_game_dir(dirs: LauncherDirs, ver_dir: PathBuf, conf: conf::Conf) 
 	dirs.with_game_dir_mode(conf.game.game_dir_mode)
 		.with_version_dir(ver_dir)
 		.game_dir()
-}
-
-pub fn create_ver_dirs(ver: &Path) {
-	let _ = std::fs::create_dir_all(ver.join("libs"));
 }

@@ -3,10 +3,10 @@ use std::{fs, path::Path};
 use crate::app::{McCtx, McLaunchCtx, McLoader};
 use crate::liteloader::schema::Liteloader;
 use crate::maven::MavenMetadataRoot;
+use crate::state;
 use crate::vanilla::MOJANG_LIBS;
 use crate::vanilla::schema::{Vanilla, VanillaVersionJson};
 use crate::version::{LiteLoaderLibrary, LiteLoaderVersions};
-use crate::{state, util};
 
 pub mod schema;
 
@@ -16,15 +16,12 @@ impl<'a> McLoader<'a> for Liteloader {
 	async fn install(&mut self, ctx: &'a McCtx<'a>) {
 		let state = state::LauncherState::get();
 
-		let versions_json_text = state
+		let versions = state
 			.http
-			.get(&Liteloader::game_versions(), "downloaded liteloader versions json")
+			.json::<LiteLoaderVersions>(&Liteloader::game_versions(), "downloaded liteloader versions json")
 			.await
-			.expect("failed to download liteloader versions json");
-
-		let versions_json: LiteLoaderVersions =
-			serde_json::from_str(&versions_json_text).expect("failed to parse liteloader versions");
-		let versions = versions_json.versions;
+			.expect("failed to download liteloader versions json")
+			.versions;
 
 		let version = match ctx.opt_version {
 			Some(v) => {
@@ -54,12 +51,11 @@ impl<'a> McLoader<'a> for Liteloader {
 
 		let vers = state.dirs.vers_dir();
 		let ver_path = vers.join(format!("liteloader-{}", version));
-
-		util::create_ver_dirs(&ver_path);
+		let dirs = state.dirs.clone().with_version_dir(&ver_path);
 
 		let entry = versions.get(version).unwrap();
 		let repo_url = &entry.repo.url;
-		let libs_dir = ver_path.join("libs");
+		let libs_dir = dirs.libs_dir();
 
 		let mut required_libs: Vec<&LiteLoaderLibrary> = Vec::new();
 		{
@@ -97,7 +93,7 @@ impl<'a> McLoader<'a> for Liteloader {
 			download_library(lib, repo_url, &libs_dir).await;
 		}
 
-		let ll_dir = libs_dir.join("com").join("mumfrey").join("liteloader");
+		let ll_dir = libs_dir.join("com/mumfrey/liteloader");
 		let _ = fs::create_dir_all(&ll_dir);
 
 		if let Some(art) = &entry.artefacts {
@@ -158,14 +154,17 @@ impl<'a> McLoader<'a> for Liteloader {
 			let _ = fs::remove_dir_all(libs_dir.join(poison));
 		}
 
-		let asm_all = libs_dir.join("org/ow2/asm/asm-all/5.2/asm-all-5.2.jar");
+		let asm_all_coord = "org/ow2/asm/asm-all/5.2/asm-all-5.2.jar";
+		let asm_all = libs_dir.join(asm_all_coord);
+
 		if !asm_all.exists() {
 			let _ = fs::create_dir_all(asm_all.parent().unwrap());
 
 			state
 				.http
+				.to(&asm_all)
 				.get_bytes(
-					&format!("{}/org/ow2/asm/asm-all/5.2/asm-all-5.2.jar", MAVEN_CENTRAL),
+					&format!("{}/{}", MAVEN_CENTRAL, asm_all_coord),
 					"downloaded asm-all 5.2",
 				)
 				.await
@@ -228,13 +227,12 @@ async fn resolve_snapshot_url(
 		return None;
 	}
 
-	let text = state
+	let meta = state
 		.http
-		.get(&metadata_url, &format!("Snapshot metadata {}", artifact))
+		.xml::<MavenMetadataRoot>(&metadata_url, &format!("Snapshot metadata {}", artifact))
 		.await
 		.ok()?;
 
-	let meta: MavenMetadataRoot = serde_xml_rs::from_str(&text).ok()?;
 	let snapshot = &meta.versioning.snapshot.unwrap();
 	let base_ver = version.trim_end_matches("-SNAPSHOT");
 

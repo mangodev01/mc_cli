@@ -11,7 +11,7 @@ can launch:
 - [x] babric
 - [x] quilt
 - [x] vanilla
-- [ ] rift
+- [x] rift
 - [ ] f*rge
 - [ ] neof*rge
 - [ ] ornithe-quilt

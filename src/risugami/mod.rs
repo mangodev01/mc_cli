@@ -16,8 +16,6 @@ use crate::{risugami::schema::Risugami, state};
 
 pub mod schema;
 
-const RISUGAMI_VERSIONS: &str = "https://mcarchive.net/api/v1/mods/by_slug/modloader";
-
 fn zip_dir(src_dir: &Path, dst_file: &Path) -> std::io::Result<()> {
 	let file = File::create(dst_file)?;
 	let mut zip = zip::ZipWriter::new(file);
@@ -59,14 +57,12 @@ fn zip_dir(src_dir: &Path, dst_file: &Path) -> std::io::Result<()> {
 impl<'a> McLoader<'a> for Risugami {
 	async fn install(&mut self, ctx: &'a McCtx<'a>) {
 		let state = state::LauncherState::get();
-		let versions_json_text = state
+		let versions_json = state
 			.http
-			.get(RISUGAMI_VERSIONS, "downloaded risugami versions json")
+			.json::<McArchiveMod>(Self::game_versions(), "downloaded risugami versions json")
 			.await
 			.expect("failed to download risugami versions json");
 
-		let versions_json: McArchiveMod =
-			serde_json::from_str(&versions_json_text).expect("failed to parse risugami versions");
 		let versions = versions_json.mod_versions;
 
 		let version = match ctx.opt_version {
@@ -115,7 +111,6 @@ impl<'a> McLoader<'a> for Risugami {
 		}
 
 		let risugami_dir = state.dirs.vers_dir().join(format!("risugami-{}", version.name));
-
 		let mut vanilla = Vanilla::default();
 		let ctx = McCtx {
 			opt_version: Some(&version.name),
@@ -126,12 +121,13 @@ impl<'a> McLoader<'a> for Risugami {
 			opt_loader_version: None,
 			install_only: ctx.install_only,
 		};
+		let dirs = state.dirs.clone().with_version_dir(risugami_dir.clone());
 
 		vanilla.install(&ctx).await;
 
 		self.java_exec = vanilla.java_exec;
 
-		let jar_path = risugami_dir.join("client.jar");
+		let jar_path = dirs.client_jar();
 
 		if jar_path.is_file() {
 			let jar = match std::fs::read(&jar_path) {
@@ -188,8 +184,11 @@ impl<'a> McLoader<'a> for Risugami {
 			std::process::exit(-1);
 		};
 
-		let text = std::fs::read_to_string(ver_dir.join("version.json")).expect("failed to read version.json");
-		let json: VanillaVersionJson = serde_json::from_str(&text).expect("failed to parse version json");
+		let state = state::LauncherState::get();
+		let dirs = state.dirs.clone().with_version_dir(ver_dir);
+
+		let text = std::fs::read(dirs.ver_json()).expect("failed to read version.json");
+		let json: VanillaVersionJson = serde_json::from_slice(&text).expect("failed to parse version json");
 
 		let mut vanilla = Vanilla::new(Some(json), Some(ver_dir.to_owned()), String::new(), false);
 
@@ -199,7 +198,7 @@ impl<'a> McLoader<'a> for Risugami {
 	}
 
 	fn game_versions() -> String {
-		RISUGAMI_VERSIONS.to_string()
+		"https://mcarchive.net/api/v1/mods/by_slug/modloader".to_string()
 	}
 
 	fn id() -> String {

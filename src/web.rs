@@ -1,8 +1,9 @@
-use std::path::PathBuf;
+use std::{error::Error, path::PathBuf};
 
 use futures::StreamExt as _;
 use indicatif::MultiProgress;
 use reqwest::Client;
+use serde::de::DeserializeOwned;
 use tokio::{fs::File, io::AsyncWriteExt as _};
 
 use crate::util;
@@ -29,14 +30,14 @@ impl Http {
 		http
 	}
 
-	pub async fn get(&self, url: impl AsRef<str>, msg: &str) -> Result<String, Box<dyn std::error::Error>> {
+	pub async fn get(&self, url: impl AsRef<str>, msg: impl ToString) -> Result<String, Box<dyn Error>> {
 		let bytes = self.get_bytes(url, msg);
 
 		Ok(String::from_utf8(bytes.await?)?)
 	}
 
-	pub async fn get_bytes(&self, url: impl AsRef<str>, msg: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
-		let resp = self.cli.get(url.as_ref()).send().await?;
+	pub async fn get_bytes(&self, url: impl AsRef<str>, msg: impl ToString) -> Result<Vec<u8>, Box<dyn Error>> {
+		let resp = self.cli.get(url.as_ref()).send().await?.error_for_status()?;
 
 		let total = resp.content_length().unwrap_or(0);
 		let pb = util::pb(&self.mp, total);
@@ -63,5 +64,41 @@ impl Http {
 		pb.finish_with_message(msg.to_string());
 
 		Ok(data)
+	}
+
+	pub async fn json<T: DeserializeOwned>(
+		&self,
+		url: impl AsRef<str>,
+		msg: impl ToString,
+	) -> Result<T, Box<dyn Error>> {
+		let bytes = self.get_bytes(url, msg).await?;
+
+		Ok(serde_json::from_slice(&bytes)?)
+	}
+
+	pub async fn json_cached<T: DeserializeOwned>(
+		&self,
+		url: impl AsRef<str>,
+		msg: impl ToString,
+	) -> Result<T, Box<dyn Error>> {
+		if let Some(ref dest) = self.next_dest
+			&& dest.is_file()
+		{
+			let bytes = tokio::fs::read(dest).await?;
+
+			Ok(serde_json::from_slice::<T>(&bytes)?)
+		} else {
+			self.json(url, msg).await
+		}
+	}
+
+	pub async fn xml<T: DeserializeOwned>(
+		&self,
+		url: impl AsRef<str>,
+		msg: impl ToString,
+	) -> Result<T, Box<dyn Error>> {
+		let bytes = self.get(url, msg).await?;
+
+		Ok(serde_xml_rs::from_str(&bytes)?)
 	}
 }
