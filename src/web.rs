@@ -1,4 +1,4 @@
-use std::{error::Error, path::PathBuf};
+use std::path::PathBuf;
 
 use futures::StreamExt as _;
 use indicatif::MultiProgress;
@@ -30,13 +30,13 @@ impl Http {
 		http
 	}
 
-	pub async fn get(&self, url: impl AsRef<str>, msg: impl ToString) -> Result<String, Box<dyn Error>> {
+	pub async fn get(&self, url: impl AsRef<str>, msg: impl ToString) -> anyhow::Result<String> {
 		let bytes = self.get_bytes(url, msg);
 
 		Ok(String::from_utf8(bytes.await?)?)
 	}
 
-	pub async fn get_bytes(&self, url: impl AsRef<str>, msg: impl ToString) -> Result<Vec<u8>, Box<dyn Error>> {
+	pub async fn get_bytes(&self, url: impl AsRef<str>, msg: impl ToString) -> anyhow::Result<Vec<u8>> {
 		let resp = self.cli.get(url.as_ref()).send().await?.error_for_status()?;
 
 		let total = resp.content_length().unwrap_or(0);
@@ -66,11 +66,7 @@ impl Http {
 		Ok(data)
 	}
 
-	pub async fn json<T: DeserializeOwned>(
-		&self,
-		url: impl AsRef<str>,
-		msg: impl ToString,
-	) -> Result<T, Box<dyn Error>> {
+	pub async fn json<T: DeserializeOwned>(&self, url: impl AsRef<str>, msg: impl ToString) -> anyhow::Result<T> {
 		let bytes = self.get_bytes(url, msg).await?;
 
 		Ok(serde_json::from_slice(&bytes)?)
@@ -80,7 +76,7 @@ impl Http {
 		&self,
 		url: impl AsRef<str>,
 		msg: impl ToString,
-	) -> Result<T, Box<dyn Error>> {
+	) -> anyhow::Result<T> {
 		if let Some(ref dest) = self.next_dest
 			&& dest.is_file()
 		{
@@ -92,11 +88,7 @@ impl Http {
 		}
 	}
 
-	pub async fn xml<T: DeserializeOwned>(
-		&self,
-		url: impl AsRef<str>,
-		msg: impl ToString,
-	) -> Result<T, Box<dyn Error>> {
+	pub async fn xml<T: DeserializeOwned>(&self, url: impl AsRef<str>, msg: impl ToString) -> anyhow::Result<T> {
 		let bytes = self.get(url, msg).await?;
 
 		Ok(serde_xml_rs::from_str(&bytes)?)

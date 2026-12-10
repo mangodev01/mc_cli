@@ -11,7 +11,7 @@ use color_print::{ceprintln, cprintln};
 
 use crate::{fs, state};
 
-async fn fetch_java_index() -> Result<schema::VanillaAllJavaVersions, Box<dyn std::error::Error>> {
+async fn fetch_java_index() -> anyhow::Result<schema::VanillaAllJavaVersions> {
 	let state = state::LauncherState::get();
 
 	// ig, idek anymore

@@ -7,6 +7,7 @@ use std::{
 	sync::{Arc, Mutex},
 };
 
+use anyhow::{Context, ensure};
 use clap::ValueEnum;
 
 use crate::{fs, mrpack, state, util::LauncherDirs};
@@ -54,11 +55,11 @@ fn parse_facets(
 }
 
 impl schema::File {
-	pub async fn download(&self, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+	pub async fn download(&self, path: &Path) -> anyhow::Result<()> {
 		let state = state::LauncherState::get();
 		let res = state.http.cli.get(&self.url).send().await?;
 
-		let pb = ProgressBar::new(res.content_length().unwrap());
+		let pb = ProgressBar::new(res.content_length().unwrap_or(0));
 
 		pb.set_style(
 			ProgressStyle::default_bar()
@@ -105,7 +106,7 @@ pub async fn install(
 	game_version: &String,
 	loader: Option<&cli::Loader>,
 	yes: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> anyhow::Result<()> {
 	let state = state::LauncherState::get();
 	let ver_dir = version_dir(&state.dirs, game_version, loader);
 	let dirs = state.dirs.clone().with_version_dir(ver_dir);
@@ -132,7 +133,7 @@ async fn install_inner(
 	dep_type: &str,
 	visited: Arc<Mutex<HashSet<String>>>,
 	yes: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> anyhow::Result<()> {
 	let state = state::LauncherState::get();
 
 	if dep_type == "embedded" && matches!(kind, schema::ModrinthProjectType::Modpack) {
@@ -145,12 +146,13 @@ async fn install_inner(
 		.get(format!("{}{}", schema::GET_ENDPOINT, slug))
 		.send()
 		.await
-		.map_err(|x| format!("failed to send get project request: {}", x))?;
+		//.map_err(|x| format!("failed to send get project request: {}", x))?;
+		.context("failed to send get project request")?;
 
 	let res = http_req
 		.json::<schema::GottenProject>()
 		.await
-		.expect("failed to parse get response");
+		.context("failed to parse get response")?;
 
 	let name = res.title.unwrap_or_else(|| res.id.clone());
 
@@ -170,19 +172,21 @@ async fn install_inner(
 		}
 	}
 
-	res.game_versions
-		.contains(game_version)
-		.ok_or_else(|| format!("mod {} doesn't support game version {}", name, game_version))?;
+	ensure!(
+		res.game_versions.contains(game_version),
+		format!("mod {} doesnt support game version {}", name, game_version)
+	);
 
 	if let Some(loader) = loader {
-		res.loaders.contains(&loader.to_modrinth()).ok_or_else(|| {
+		ensure!(
+			res.loaders.contains(&loader.to_modrinth()),
 			format!(
 				"{} {} doesn't support loader {}",
 				kind.to_possible_value().unwrap().get_name(),
 				name,
 				loader.to_possible_value().unwrap().get_name()
 			)
-		})?;
+		);
 	}
 
 	let mut query: Vec<(&str, String)> = vec![("game_versions", serde_json::json!([game_version]).to_string())];
@@ -198,10 +202,10 @@ async fn install_inner(
 		.query(&query)
 		.send()
 		.await
-		.map_err(|x| format!("failed to send versions request: {}", x))?
+		.context("failed to send versions request")?
 		.json::<Vec<schema::Version>>()
 		.await
-		.map_err(|x| format!("failed to parse versions response: {}", x))?;
+		.context("failed to parse versions response")?;
 
 	'label: for version in versions {
 		// TODO: let user choose what version to download
@@ -224,10 +228,11 @@ async fn install_inner(
 			};
 
 			if download {
-				let dir = dirs.dir_for_modrinth(kind).ok_or("unimplemented")?;
+				let dir = dirs.dir_for_modrinth(kind).context("unimplemented")?;
 
 				let file_name = fs::safe_file_name(&file.filename)
-					.ok_or_else(|| format!("unsafe filename from modrinth: {}", file.filename))?;
+					.context(format!("unsafe filename from modrinth: {}", file.filename))?;
+
 				let download_path = dir.join(file_name);
 
 				file.download(&download_path).await.unwrap();

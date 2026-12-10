@@ -1,3 +1,4 @@
+use anyhow::Context as _;
 use color_print::cprintln;
 use std::{borrow::Cow, str::FromStr};
 
@@ -187,7 +188,7 @@ impl VersionSpec {
 }
 
 impl ModrinthCmd {
-	pub async fn handle(&self) -> Result<(), Box<dyn std::error::Error>> {
+	pub async fn handle(&self) -> anyhow::Result<()> {
 		let state = state::LauncherState::get();
 
 		match &self.action {
@@ -213,12 +214,12 @@ impl ModrinthCmd {
 					.query(&req.queries())
 					.send()
 					.await
-					.map_err(|x| format!("failed to send search request: {}", x))?;
+					.context("failed to send search request")?;
 
 				let res = http_req
 					.json::<schema::ModrinthSearchResponse>()
 					.await
-					.map_err(|x| format!("failed to parse search response: {}", x))?;
+					.context("failed to parse search response")?;
 
 				fn format_facets(facets: &[Vec<String>]) -> String {
 					facets
