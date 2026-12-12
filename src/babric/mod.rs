@@ -53,8 +53,7 @@ impl<'a> McLoader<'a> for Babric {
 			ver.version, loader_version, loader_build, ctx.limit, ctx.username
 		);
 
-		let vers = state.dirs.vers_dir();
-		let ver_path = vers.join(format!("babric-{}", ver.version));
+		let ver_path = state.dirs.ver_dir_for::<Self>(&ver.version);
 		let dirs = state.dirs.clone().with_version_dir(&ver_path);
 
 		let mut vanilla = Vanilla::default();

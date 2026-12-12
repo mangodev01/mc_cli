@@ -166,7 +166,7 @@ async fn install_inner(
 		}
 
 		if let Some(loader) = loader
-			&& !res.loaders.contains(&loader.to_modrinth())
+			&& !res.loaders.contains(&loader.to_modrinth().to_string())
 		{
 			return Ok(());
 		}
@@ -181,7 +181,7 @@ async fn install_inner(
 
 	if let Some(loader) = loader {
 		ensure!(
-			res.loaders.contains(&loader.to_modrinth()),
+			res.loaders.contains(&loader.to_modrinth().to_string()),
 			format!(
 				"{} {} doesn't support loader {}",
 				kind.to_possible_value().unwrap().get_name(),
@@ -212,8 +212,8 @@ async fn install_inner(
 	'label: for version in versions {
 		// TODO: let user choose what version to download
 		if let Some(file) = version.files.iter().find(|x| x.primary) {
-			let download = if !yes {
-				inquire::prompt_confirmation(if !dep_type.is_empty() {
+			let download = yes
+				|| inquire::prompt_confirmation(if !dep_type.is_empty() {
 					format!(
 						"are you sure you wanna download file '{}' from '{}' ({} dependency)?",
 						file.filename, file.url, dep_type
@@ -224,10 +224,7 @@ async fn install_inner(
 						file.filename, file.url
 					)
 				})
-				.context("failed to prompt for confirmation")?
-			} else {
-				true
-			};
+				.context("failed to prompt for confirmation")?;
 
 			if download {
 				let dir = dirs.dir_for_modrinth(kind).context("unimplemented")?;

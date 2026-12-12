@@ -32,7 +32,7 @@ mod vanilla;
 mod mrpack;
 
 use clap::{CommandFactory as _, Parser};
-use cli_table::{Cell as _, Table};
+use color_print::cprintln;
 
 use crate::{
 	app::{McLoader, Subcommand},
@@ -141,43 +141,41 @@ async fn main() {
 		Subcommand::Versions => {
 			let path = state.dirs.vers_dir();
 
-			println!("Installed versions:");
+			println!("installed versions:");
 
-			let mut rows = vec![vec!["type".cell(), "name".cell()]];
-
-			// Then add directories
 			for dir_entry in path.read_dir().unwrap() {
-				let path = dir_entry.unwrap().path();
-				let fname = path.file_name().unwrap().to_str().unwrap();
+				let path = &dir_entry.unwrap().path();
 
-				let (type_name, colored_type) = if fname.starts_with("fabric-") {
-					("fabric", "fabric")
+				if !util::is_valid_mc_instance(path) {
+					continue;
+				}
+
+				let fname = path.file_name().unwrap().to_string_lossy();
+
+				let kind = if fname.starts_with("fabric-") {
+					"fabric"
 				} else if fname.starts_with("liteloader-") {
-					("liteloader", "liteloader")
+					"liteloader"
 				} else if fname.starts_with("quilt-") {
-					("quilt", "quilt")
+					"quilt"
 				} else if fname.starts_with("risugami-") {
-					("risugami", "risugami")
+					"risugami"
 				} else if fname.starts_with("ornithe-") {
-					("ornithe", "ornithe")
+					"ornithe"
 				} else if fname.starts_with("babric-") {
-					("babric", "babric")
+					"babric"
 				} else if fname.starts_with("labric-") {
-					("labric", "legacy_fabric")
+					"labric"
 				} else if fname.starts_with("rift-") {
-					("rift", "rift")
+					"rift"
 				} else {
-					("vanilla", "vanilla")
+					"vanilla"
 				};
 
-				let name = fname.strip_prefix(&format!("{}-", type_name)).unwrap_or(fname);
+				let name = fname.strip_prefix(&format!("{}-", kind)).unwrap_or_else(|| &fname);
 
-				rows.push(vec![colored_type.cell(), name.cell()]);
+				cprintln!("<s>{} {}</s>", kind, name);
 			}
-
-			// Create table and print
-			let table = rows.table();
-			println!("{}", table.display().unwrap());
 		}
 		Subcommand::Java { action } => {
 			action.run().await;

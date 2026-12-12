@@ -7,6 +7,7 @@
 - [x] .mrpack support
 - [x] completion
 - [x] json schema generation
+- [ ] version search thing
 - [ ] multithreaded java install
 - [ ] modrinth search request pagination
 - [ ] bmclapi support

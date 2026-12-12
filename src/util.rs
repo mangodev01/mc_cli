@@ -1,22 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use crate::{fs, state};
+use crate::{app::McLoader, fs, state};
 
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 
 use crate::{app::OpenTargetKind, conf, modrinth::schema::ModrinthProjectType};
 
 const VANILLA_LW_URL: &str = "https://libraries.minecraft.net/net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar";
-
-#[macro_export]
-macro_rules! dbg_dev {
-	($val:expr $(,)?) => {{
-		let val = $val;
-		#[cfg(debug_assertions)]
-		eprintln!("[{}:{}] {} = {:#?}", file!(), line!(), stringify!($val), &val);
-		val
-	}};
-}
 
 #[derive(Debug, Clone)]
 pub struct LauncherDirs {
@@ -149,6 +139,10 @@ impl LauncherDirs {
 
 	pub fn vers_dir(&self) -> PathBuf {
 		self.get_or_create(self.root_dir().join("vers"))
+	}
+
+	pub fn ver_dir_for<L: for<'a> McLoader<'a>>(&self, ver: impl AsRef<Path>) -> PathBuf {
+		self.vers_dir().join(L::id()).join(ver)
 	}
 
 	pub fn resourcepacks_dir(&self) -> PathBuf {
@@ -342,6 +336,13 @@ pub fn launchwrapper_first(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 	}
 	front.extend(rest);
 	front
+}
+
+pub fn is_valid_mc_instance(dir: &PathBuf) -> bool {
+	let state = state::LauncherState::get();
+	let dirs = state.dirs.clone().with_version_dir(dir);
+
+	dirs.client_jar().is_file() && dirs.ver_json().is_file()
 }
 
 pub fn resolve_game_dir(dirs: LauncherDirs, ver_dir: PathBuf, conf: conf::Conf) -> PathBuf {

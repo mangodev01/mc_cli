@@ -115,20 +115,20 @@ pub enum Loader {
 }
 
 impl Loader {
-	pub fn to_modrinth(&self) -> String {
+	pub fn to_modrinth(&self) -> &str {
 		match self {
-			Loader::Babric => "babric".to_string(),
-			Loader::Fabric => "fabric".to_string(),
-			Loader::Labric => "legacy-fabric".to_string(),
-			Loader::Liteloader => "liteloader".to_string(),
-			Loader::Ornithe => "ornithe".to_string(),
-			Loader::Quilt => "quilt".to_string(),
-			Loader::Rift => "rift".to_string(),
-			Loader::Risugami => "modloader".to_string(),
-			Loader::Iris => "iris".to_string(),
-			Loader::Optifine => "optifine".to_string(),
-			Loader::Vanilla => "vanilla".to_string(),
-			Loader::Canvas => "canvas".to_string(),
+			Self::Babric => "babric",
+			Self::Fabric => "fabric",
+			Self::Labric => "legacy-fabric",
+			Self::Liteloader => "liteloader",
+			Self::Ornithe => "ornithe",
+			Self::Quilt => "quilt",
+			Self::Rift => "rift",
+			Self::Risugami => "modloader",
+			Self::Iris => "iris",
+			Self::Optifine => "optifine",
+			Self::Vanilla => "vanilla",
+			Self::Canvas => "canvas",
 		}
 	}
 }

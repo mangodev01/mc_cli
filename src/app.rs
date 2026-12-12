@@ -147,7 +147,7 @@ pub enum Subcommand {
 		cmd: modrinth::cli::ModrinthKindCmd,
 	},
 	#[command(about = "list versions")]
-	#[clap(aliases = &["v"])]
+	#[clap(aliases = &["v", "ver", "vers", "list", "l", "ls"])]
 	Versions,
 
 	#[command(next_help_heading = "util")]
