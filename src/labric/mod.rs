@@ -89,27 +89,27 @@ impl<'a> McLoader<'a> for Labric {
 		fabric_like::launch(ver_dir, &self.main_class, &self.java_exec, ctx);
 	}
 
-	fn game_versions() -> String {
-		"https://meta.legacyfabric.net/v2/versions/game".to_string()
+	fn game_versions() -> &'static str {
+		"https://meta.legacyfabric.net/v2/versions/game"
 	}
 
-	fn id() -> String {
-		"labric".to_string()
+	fn id() -> &'static str {
+		"labric"
 	}
 
-	fn loader_versions() -> String {
-		"https://meta.legacyfabric.net/v2/versions/loader".to_string()
+	fn loader_versions() -> &'static str {
+		"https://meta.legacyfabric.net/v2/versions/loader"
 	}
 
-	fn intermediary_versions() -> String {
-		"https://meta.legacyfabric.net/v2/versions/intermediary".to_string()
+	fn intermediary_versions() -> &'static str {
+		"https://meta.legacyfabric.net/v2/versions/intermediary"
 	}
 
-	fn intermediary_maven() -> String {
-		"https://repo.legacyfabric.net/legacyfabric/".to_string()
+	fn intermediary_maven() -> &'static str {
+		"https://repo.legacyfabric.net/legacyfabric/"
 	}
 
-	fn maven() -> String {
+	fn maven() -> &'static str {
 		Fabric::maven()
 	}
 }

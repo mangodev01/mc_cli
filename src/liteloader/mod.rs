@@ -192,16 +192,16 @@ impl<'a> McLoader<'a> for Liteloader {
 		vanilla.launch(ctx);
 	}
 
-	fn game_versions() -> String {
-		"https://dl.liteloader.com/versions/versions.json".to_string()
+	fn game_versions() -> &'static str {
+		"https://dl.liteloader.com/versions/versions.json"
 	}
 
-	fn id() -> String {
-		"liteloader".to_string()
+	fn id() -> &'static str {
+		"liteloader"
 	}
 
-	fn maven() -> String {
-		"http://repo.liteloader.com".to_string()
+	fn maven() -> &'static str {
+		"http://repo.liteloader.com"
 	}
 }
 
@@ -275,7 +275,7 @@ async fn download_library(lib: &LiteLoaderLibrary, repo_url: &str, libs_dir: &Pa
 		bases.push(MOJANG_LIBS.to_string());
 	}
 
-	bases.push(Liteloader::maven());
+	bases.push(Liteloader::maven().to_string());
 	bases.push(MAVEN_CENTRAL.to_string());
 	bases.push(repo_url.trim_end_matches('/').to_string());
 

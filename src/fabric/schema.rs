@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 
+use crate::{app::McLoader, babric::schema::Babric, labric::schema::Labric, ornithe::schema::Ornithe};
+
 pub struct Fabric {
 	pub ver_dir: Option<PathBuf>,
 	pub main_class: String,
@@ -43,17 +45,17 @@ impl FabricLoaderVersion {
 			self.version
 		)
 	}
-	pub fn jar_path(&self, loader: String) -> String {
-		if &loader == "labric" || &loader == "babric" || &loader == "ornithe" {
-			// use same loader json for legacy fabric
+	pub fn jar_path(&self, loader: &'static str) -> String {
+		if loader == Labric::id() || loader == Babric::id() || loader == Ornithe::id() {
+			// use same loader jar for legacy fabric, babric and ornithe
 			format!("{}/fabric-loader-{}.jar", self.replace(), self.version)
 		} else {
 			format!("{}/{}-loader-{}.jar", self.replace(), loader, self.version)
 		}
 	}
-	pub fn json_path(&self, loader: String) -> String {
-		if &loader == "labric" || &loader == "babric" || &loader == "ornithe" {
-			// use same loader json for legacy fabric
+	pub fn json_path(&self, loader: &'static str) -> String {
+		if loader == Labric::id() || loader == Babric::id() || loader == Ornithe::id() {
+			// use same loader json for legacy fabric, babric and ornithe
 			format!("{}/fabric-loader-{}.json", self.replace(), self.version)
 		} else {
 			format!("{}/{}-loader-{}.json", self.replace(), loader, self.version)

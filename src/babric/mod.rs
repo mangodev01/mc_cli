@@ -90,27 +90,27 @@ impl<'a> McLoader<'a> for Babric {
 		fabric_like::launch(ver_dir, &self.main_class, &self.java_exec, ctx);
 	}
 
-	fn game_versions() -> String {
-		"https://meta.babric.glass-launcher.net/v2/versions/game".to_string()
+	fn game_versions() -> &'static str {
+		"https://meta.babric.glass-launcher.net/v2/versions/game"
 	}
 
-	fn id() -> String {
-		"babric".to_string()
+	fn id() -> &'static str {
+		"babric"
 	}
 
-	fn loader_versions() -> String {
-		"https://meta.babric.glass-launcher.net/v2/versions/loader".to_string()
+	fn loader_versions() -> &'static str {
+		"https://meta.babric.glass-launcher.net/v2/versions/loader"
 	}
 
-	fn intermediary_versions() -> String {
-		"https://meta.babric.glass-launcher.net/v2/versions/intermediary".to_string()
+	fn intermediary_versions() -> &'static str {
+		"https://meta.babric.glass-launcher.net/v2/versions/intermediary"
 	}
 
-	fn intermediary_maven() -> String {
-		"https://maven.glass-launcher.net/babric/".to_string()
+	fn intermediary_maven() -> &'static str {
+		"https://maven.glass-launcher.net/babric/"
 	}
 
-	fn maven() -> String {
+	fn maven() -> &'static str {
 		Fabric::maven()
 	}
 }

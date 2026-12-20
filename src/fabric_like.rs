@@ -119,7 +119,12 @@ pub fn launch(ver_dir: &Path, main_class: &str, java_exec: &str, mut ctx: McLaun
 	vanilla.launch(ctx);
 }
 
-pub async fn intermediary(version: &FabricVersion, ver: &Path, intermediary_versions: String, maven: String) {
+pub async fn intermediary(
+	version: &FabricVersion,
+	ver: &Path,
+	intermediary_versions: &'static str,
+	maven: &'static str,
+) {
 	let state = state::LauncherState::get();
 	let dirs = state.dirs.clone().with_version_dir(ver);
 
@@ -144,6 +149,6 @@ pub async fn intermediary(version: &FabricVersion, ver: &Path, intermediary_vers
 			.await
 			.expect("failed to download intermediary");
 	} else {
-		println!("couldn't find intermediary for this version");
+		log::warn!("couldn't find intermediary for this version");
 	}
 }

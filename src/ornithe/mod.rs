@@ -130,27 +130,27 @@ impl<'a> McLoader<'a> for Ornithe {
 		fabric_like::launch(ver_dir, &self.main_class, &self.java_exec, ctx);
 	}
 
-	fn game_versions() -> String {
-		"https://meta.ornithemc.net/v3/versions/gen2/game".to_string()
+	fn game_versions() -> &'static str {
+		"https://meta.ornithemc.net/v3/versions/gen2/game"
 	}
 
-	fn id() -> String {
-		"ornithe".to_string()
+	fn id() -> &'static str {
+		"ornithe"
 	}
 
-	fn loader_versions() -> String {
-		"https://meta.ornithemc.net/v3/versions/gen2/fabric-loader".to_string()
+	fn loader_versions() -> &'static str {
+		"https://meta.ornithemc.net/v3/versions/gen2/fabric-loader"
 	}
 
-	fn intermediary_versions() -> String {
-		"https://meta.ornithemc.net/v3/versions/gen2/intermediary".to_string()
+	fn intermediary_versions() -> &'static str {
+		"https://meta.ornithemc.net/v3/versions/gen2/intermediary"
 	}
 
-	fn intermediary_maven() -> String {
-		"https://maven.ornithemc.net/releases/".to_string()
+	fn intermediary_maven() -> &'static str {
+		"https://maven.ornithemc.net/releases/"
 	}
 
-	fn maven() -> String {
+	fn maven() -> &'static str {
 		Fabric::maven()
 	}
 }

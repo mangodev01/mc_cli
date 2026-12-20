@@ -401,23 +401,23 @@ pub trait McLoader<'a> {
 
 	fn launch(&self, ctx: McLaunchCtx);
 
-	fn game_versions() -> String;
+	fn game_versions() -> &'static str;
 
-	fn loader_versions() -> String {
-		"".to_string()
+	fn loader_versions() -> &'static str {
+		""
 	}
 
-	fn intermediary_versions() -> String {
-		"".to_string()
+	fn intermediary_versions() -> &'static str {
+		""
 	}
 
-	fn intermediary_maven() -> String {
+	fn intermediary_maven() -> &'static str {
 		Self::maven()
 	}
 
-	fn maven() -> String {
-		"".to_string()
+	fn maven() -> &'static str {
+		""
 	}
 
-	fn id() -> String;
+	fn id() -> &'static str;
 }

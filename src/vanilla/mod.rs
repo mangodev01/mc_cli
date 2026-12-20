@@ -524,11 +524,11 @@ impl<'a> McLoader<'a> for Vanilla {
 		println!("Exited with {}", status);
 	}
 
-	fn game_versions() -> String {
-		"https://launchermeta.mojang.com/mc/game/version_manifest.json".to_owned()
+	fn game_versions() -> &'static str {
+		"https://launchermeta.mojang.com/mc/game/version_manifest.json"
 	}
 
-	fn id() -> String {
-		"vanilla".to_owned()
+	fn id() -> &'static str {
+		"vanilla"
 	}
 }

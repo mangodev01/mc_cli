@@ -105,23 +105,23 @@ impl<'a> McLoader<'a> for schema::Fabric {
 		fabric_like::launch(ver_dir, &self.main_class, &self.java_exec, ctx);
 	}
 
-	fn game_versions() -> String {
-		"https://meta.fabricmc.net/v2/versions/game".to_owned()
+	fn game_versions() -> &'static str {
+		"https://meta.fabricmc.net/v2/versions/game"
 	}
 
-	fn loader_versions() -> String {
-		"https://meta.fabricmc.net/v2/versions/loader".to_owned()
+	fn loader_versions() -> &'static str {
+		"https://meta.fabricmc.net/v2/versions/loader"
 	}
 
-	fn intermediary_versions() -> String {
-		"https://meta.fabricmc.net/v2/versions/intermediary".to_owned()
+	fn intermediary_versions() -> &'static str {
+		"https://meta.fabricmc.net/v2/versions/intermediary"
 	}
 
-	fn maven() -> String {
-		"https://maven.fabricmc.net/".to_owned()
+	fn maven() -> &'static str {
+		"https://maven.fabricmc.net/"
 	}
 
-	fn id() -> String {
-		"fabric".to_string()
+	fn id() -> &'static str {
+		"fabric"
 	}
 }

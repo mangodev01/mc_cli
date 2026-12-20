@@ -91,27 +91,27 @@ impl<'a> McLoader<'a> for schema::Quilt {
 		fabric_like::launch(ver_dir, &self.main_class, &self.java_exec, ctx);
 	}
 
-	fn game_versions() -> String {
-		"https://meta.quiltmc.org/v3/versions/game".to_string()
+	fn game_versions() -> &'static str {
+		"https://meta.quiltmc.org/v3/versions/game"
 	}
 
-	fn id() -> String {
-		"quilt".to_string()
+	fn id() -> &'static str {
+		"quilt"
 	}
 
-	fn loader_versions() -> String {
-		"https://meta.quiltmc.org/v3/versions/loader".to_string()
+	fn loader_versions() -> &'static str {
+		"https://meta.quiltmc.org/v3/versions/loader"
 	}
 
-	fn intermediary_versions() -> String {
-		"https://meta.quiltmc.org/v3/versions/intermediary".to_string()
+	fn intermediary_versions() -> &'static str {
+		"https://meta.quiltmc.org/v3/versions/intermediary"
 	}
 
-	fn intermediary_maven() -> String {
+	fn intermediary_maven() -> &'static str {
 		Fabric::maven()
 	}
 
-	fn maven() -> String {
-		"https://maven.quiltmc.org/repository/release/".to_string()
+	fn maven() -> &'static str {
+		"https://maven.quiltmc.org/repository/release/"
 	}
 }

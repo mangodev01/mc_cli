@@ -163,19 +163,19 @@ impl<'a> McLoader<'a> for Rift {
 		vanilla.launch(ctx);
 	}
 
-	fn game_versions() -> String {
-		"".to_string()
+	fn game_versions() -> &'static str {
+		""
 	}
 
-	fn maven() -> String {
-		"https://jitpack.io".to_string()
+	fn maven() -> &'static str {
+		"https://jitpack.io"
 	}
 
-	fn loader_versions() -> String {
-		format!("{}/com/github/Chocohead/Rift/maven-metadata.xml", Rift::maven())
+	fn loader_versions() -> &'static str {
+		"https://jitpack.io/com/github/Chocohead/Rift/maven-metadata.xml"
 	}
 
-	fn id() -> String {
-		"rift".to_string()
+	fn id() -> &'static str {
+		"rift"
 	}
 }

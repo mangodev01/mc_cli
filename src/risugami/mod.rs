@@ -197,11 +197,11 @@ impl<'a> McLoader<'a> for Risugami {
 		vanilla.launch(ctx);
 	}
 
-	fn game_versions() -> String {
-		"https://mcarchive.net/api/v1/mods/by_slug/modloader".to_string()
+	fn game_versions() -> &'static str {
+		"https://mcarchive.net/api/v1/mods/by_slug/modloader"
 	}
 
-	fn id() -> String {
-		"risugami".to_string()
+	fn id() -> &'static str {
+		"risugami"
 	}
 }
